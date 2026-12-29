@@ -23,4 +23,4 @@ Site em português que coleta todos os dias vagas de cybersecurity e guarda o hi
 1. Em app.netlify.com, escolha **Add new project** e importe este repositório do GitHub.
 2. Mantenha as configurações sugeridas, que vêm do `netlify.toml`, e publique.
 3. Nas configurações de acesso do projeto, deixe o site público. Com login obrigatório, a coleta automática também é bloqueada.
-4. Em **Functions > agendador**, use **Run now** para fazer a primeira coleta sem esperar até as 6h.
+4. Abra o site: a primeira visita inicia a primeira coleta. As seguintes rodam todo dia às 6h.

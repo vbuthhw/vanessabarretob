@@ -18,9 +18,12 @@ function elemento(tag, texto, classe) {
 }
 
 function preencher(select, valores) {
+  const escolhido = select.value;
+  select.length = 1; // mantém só "Todas"/"Todos"
   for (const valor of [...new Set(valores)].sort((a, b) => a.localeCompare(b, "pt-BR"))) {
     select.append(new Option(valor, valor));
   }
+  select.value = escolhido;
 }
 
 function filtrar() {
@@ -68,13 +71,13 @@ function mostrar() {
   $("vazio").hidden = visiveis.length > 0;
   $("vazio").textContent = painel.ultimaColeta
     ? "Nenhuma vaga com esses filtros."
-    : "O robô ainda não fez a primeira coleta.";
+    : "O robô está buscando as vagas pela primeira vez. Esta página se atualiza sozinha.";
 }
 
 function mostrarColeta() {
   $("coleta").textContent = painel.ultimaColeta
     ? `Última coleta: ${dataHora(painel.ultimaColeta)} (horário de Brasília)`
-    : "Nenhuma coleta feita ainda";
+    : "Primeira coleta em andamento…";
   const falhas = painel.empresas.filter((e) => e.falha);
   $("falhas").hidden = falhas.length === 0;
   if (!falhas.length) return;
@@ -107,6 +110,15 @@ function exportar() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+const aguardando = () => painel.empresas.some((e) => !e.ultimoSucesso && !e.falha);
+
+function mostrarPainel() {
+  preencher(filtros.elements.empresa, painel.empresas.map((e) => e.nome));
+  preencher(filtros.elements.local, painel.vagas.flatMap((v) => v.locais));
+  mostrarColeta();
+  mostrar();
+}
+
 filtros.addEventListener("input", mostrar);
 filtros.addEventListener("submit", (e) => e.preventDefault());
 $("csv").addEventListener("click", exportar);
@@ -115,10 +127,15 @@ try {
   const resposta = await fetch("/api/vagas");
   if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
   painel = await resposta.json();
-  preencher(filtros.elements.empresa, painel.empresas.map((e) => e.nome));
-  preencher(filtros.elements.local, painel.vagas.flatMap((v) => v.locais));
-  mostrarColeta();
-  mostrar();
+  mostrarPainel();
+  // Primeira coleta em andamento: atualiza sozinho por até 5 minutos.
+  for (let i = 0; i < 20 && aguardando(); i++) {
+    await new Promise((r) => setTimeout(r, 15_000));
+    const nova = await fetch("/api/vagas");
+    if (!nova.ok) continue;
+    painel = await nova.json();
+    mostrarPainel();
+  }
 } catch (erro) {
   console.error(erro);
   $("coleta").textContent = "Não foi possível carregar as vagas. Recarregue a página em instantes.";

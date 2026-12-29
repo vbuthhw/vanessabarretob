@@ -50,7 +50,14 @@ after(async () => {
 });
 
 const rodar = () => agendador(new Request(site), { site: { url: site } } as unknown as Context);
-const painel = async () => (await (await vagas()).json()) as Painel;
+/** Abre o painel e espera as coletas que a visita tiver iniciado. */
+const painel = async () => {
+  const pendentes: Promise<unknown>[] = [];
+  const contexto = { site: { url: site }, waitUntil: (p: Promise<unknown>) => pendentes.push(p) };
+  const resposta = await vagas(new Request(site), contexto as unknown as Context);
+  await Promise.all(pendentes);
+  return (await resposta.json()) as Painel;
+};
 const vagaG = (id: number, title: string) => ({
   id, title, absolute_url: `https://exemplo.invalid/g/${id}`,
   location: { name: "Cidade A | Cidade B" }, departments: [{ name: "Security" }],
@@ -58,8 +65,6 @@ const vagaG = (id: number, title: string) => ({
 const respostaG = (jobs: unknown[], total = jobs.length) => () => Response.json({ jobs, meta: { total } });
 
 test("coleta, histórico, falhas e painel funcionam juntos", async () => {
-  assert.equal((await painel()).ultimaColeta, null);
-
   greenhouse = respostaG([vagaG(1, "Engineer 1"), vagaG(2, "Engineer 2")]);
   ashby = () => Response.json({ jobs: [
     { id: "x", title: "Detection Engineer", department: "Eng", team: "Eng", location: "Cidade C",
@@ -67,7 +72,8 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
     { id: "y", title: "SOC Analyst", isListed: false, jobUrl: "https://exemplo.invalid/a/y" },
     { id: "z", title: "Designer", isListed: true, jobUrl: "https://exemplo.invalid/a/z" },
   ] });
-  await rodar();
+  // A primeira visita, com o histórico vazio, inicia a primeira coleta sozinha.
+  assert.equal((await painel()).ultimaColeta, null);
   let p = await painel();
   assert.equal(p.vagas.length, 3);
   assert.ok(p.empresas.every((e) => e.falha === null));
