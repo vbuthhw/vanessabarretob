@@ -1,7 +1,7 @@
 // Todos os dados destes testes são fictícios; nada daqui vai para o site.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { analisar, cargoDe, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
+import { analisar, cargoDe, carreiraDe, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
 import { ehVagaDeCyber } from "../src/filtro.ts";
 import { aplicarColeta, estadoVazio, registrarFalha } from "../src/historico.ts";
 import { montarPainel } from "../src/painel.ts";
@@ -97,11 +97,11 @@ test("conta skills por menção, sem confundir palavras parecidas", () => {
 });
 
 test("agrupa cargos pelo título", () => {
-  assert.equal(cargoDe("Detection & Response Engineer"), "Detecção e resposta");
-  assert.equal(cargoDe("Red-Team Lead"), "Segurança ofensiva");
-  assert.equal(cargoDe("Security Compliance Manager"), "Riscos e conformidade (GRC)");
-  assert.equal(cargoDe("Security Engineer"), "Engenharia de segurança (geral)");
-  assert.equal(cargoDe("Recruiter"), "Outros");
+  assert.equal(cargoDe("Detection & Response Engineer"), "Detection & Response");
+  assert.equal(cargoDe("Red-Team Lead"), "Offensive Security");
+  assert.equal(cargoDe("Security Compliance Manager"), "Governance, Risk & Compliance");
+  assert.equal(cargoDe("Security Engineer"), "Security Engineering");
+  assert.equal(cargoDe("Recruiter"), "Other");
 });
 
 test("limpa o HTML e tira o texto institucional", () => {
@@ -112,4 +112,15 @@ test("limpa o HTML e tira o texto institucional", () => {
   assert.equal(textoDoHtml("<p>A &lt;b&gt;</p><p>B</p>"), "A <b>\nB");
   const textos = Array.from({ length: 10 }, (_, i) => `Sobre a empresa: Python\nVaga ${i}`);
   assert.equal(semTextoInstitucional(textos)[3], "Vaga 3");
+});
+
+test("separa carreira tradicional de possível nova carreira e explica", () => {
+  const nova = carreiraDe("AI Red Team Engineer", "");
+  assert.equal(nova.tipo, "nova");
+  assert.match(nova.motivo, /Offensive Security.*“AI”/);
+  const tradicional = carreiraDe("Threat Modeling and Incident Response Lead", "Work on prompt injection.");
+  assert.equal(tradicional.tipo, "tradicional");
+  assert.match(tradicional.motivo, /“prompt injection”/);
+  assert.equal(carreiraDe("Security Specialist", "LLM security").tipo, "nova");
+  assert.equal(carreiraDe("Security Specialist", "").tipo, "indefinida");
 });

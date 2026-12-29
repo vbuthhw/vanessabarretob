@@ -2,7 +2,7 @@ import type { Analise } from "./tipos.ts";
 import { normalizar } from "./filtro.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 1;
+export const VERSAO_ANALISE = 2;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.
@@ -85,21 +85,105 @@ const ATIVIDADES: [string, RegExp][] = [
   ["participar de plantão", /\bon[- ]call\b/i],
 ];
 
-// A primeira regra que combinar com o título define o grupo.
-const CARGOS: [string, RegExp][] = [
-  ["Segurança ofensiva", /\b(red team\w*|offensive|penetration|pentest\w*|vulnerabilit(y|ies)|exploit\w*)\b/],
-  ["Detecção e resposta", /\b(detections?|incident|soc|response|threats?|forensics?|security operations)\b/],
-  ["Identidade e acesso", /\b(iam|identity|access management)\b/],
-  ["Segurança de aplicações e produtos", /\b(appsec|application security|product security|software security)\b/],
-  ["Riscos e conformidade (GRC)", /\b(grc|compliance|risk|governance|audit\w*|assurance|privacy|trust)\b/],
-  ["Nuvem, infraestrutura e redes", /\b(cloud|infrastructure|platform|network|endpoint|corporate security|hardware)\b/],
-  ["Gestão e programas", /\b(manager|director|head|chief|program)\b/],
-  ["Engenharia de segurança (geral)", /\b(engineer\w*|architect|developer)\b/],
-];
+interface Cargo {
+  nome: string;
+  titulo: RegExp;
+  /** Por que o grupo é considerado carreira tradicional. */
+  tradicao: string;
+}
 
-export function cargoDe(titulo: string): string {
+// Nomes em inglês, como nos anúncios. A primeira regra que combinar com o título define o grupo.
+const CARGOS: Cargo[] = [
+  {
+    nome: "Offensive Security",
+    titulo: /\b(red team\w*|offensive|penetration|pentest\w*|vulnerabilit(y|ies)|exploit\w*)\b/,
+    tradicao: "testar invasões e procurar vulnerabilidades é uma especialidade consolidada em cyber",
+  },
+  {
+    nome: "Detection & Response",
+    titulo: /\b(detections?|incident|soc|response|threats?|forensics?|security operations)\b/,
+    tradicao: "detectar ataques e responder a incidentes é uma das funções clássicas das equipes de cyber",
+  },
+  {
+    nome: "Identity & Access Management",
+    titulo: /\b(iam|identity|access management)\b/,
+    tradicao: "controlar identidades e acessos é uma área consolidada em cyber",
+  },
+  {
+    nome: "Application & Product Security",
+    titulo: /\b(appsec|application security|product security|software security)\b/,
+    tradicao: "proteger aplicações e revisar código é uma especialidade consolidada em cyber",
+  },
+  {
+    nome: "Governance, Risk & Compliance",
+    titulo: /\b(grc|compliance|risk|governance|audit\w*|assurance|privacy|trust)\b/,
+    tradicao: "cuidar de riscos, auditorias e normas é uma das funções clássicas de cyber",
+  },
+  {
+    nome: "Cloud, Infrastructure & Network Security",
+    titulo: /\b(cloud|infrastructure|platform|network|endpoint|corporate security|hardware)\b/,
+    tradicao: "proteger redes, servidores e nuvem é uma área consolidada em cyber",
+  },
+  {
+    nome: "Security Management & Programs",
+    titulo: /\b(manager|director|head|chief|program)\b/,
+    tradicao: "liderar equipes e programas de segurança é uma função consolidada em cyber",
+  },
+  {
+    nome: "Security Engineering",
+    titulo: /\b(engineer\w*|architect|developer)\b/,
+    tradicao: "projetar e manter sistemas de segurança é uma função consolidada em cyber",
+  },
+];
+const OUTROS = "Other";
+
+const grupoDe = (titulo: string) => {
   const texto = normalizar(titulo);
-  return CARGOS.find(([, regra]) => regra.test(texto))?.[0] ?? "Outros";
+  return CARGOS.find((c) => c.titulo.test(texto));
+};
+
+export const cargoDe = (titulo: string): string => grupoDe(titulo)?.nome ?? OUTROS;
+
+// Temas que surgiram com a IA generativa.
+const TEMA_NOVO_NO_TITULO =
+  /\b(ai|artificial intelligence|genai|llms?|ml|machine learning|agentic|agents?|models?|prompts?|frontier|safeguards?|misuse)\b/gi;
+const TEMA_NOVO_NO_TEXTO =
+  /\b(?:AI|LLM|ML|model|agent)[- ](?:security|safety|red[- ]team(?:ing)?)\b|\bprompt injections?\b|\bjailbreak(?:s|ing)?\b|\bmodel weights?\b|\badversarial (?:ML|machine learning)\b/gi;
+
+const semRepeticao = (termos: string[]) => [
+  ...new Map(termos.map((t) => [t.toLowerCase(), t])).values(),
+];
+const entreAspas = (termos: string[]) => termos.slice(0, 3).map((t) => `“${t}”`).join(", ");
+
+/** Indício automático: o título pesa mais que o texto do anúncio. */
+export function carreiraDe(titulo: string, descricao: string): Analise["carreira"] {
+  const grupo = grupoDe(titulo);
+  const noTitulo = semRepeticao(titulo.match(TEMA_NOVO_NO_TITULO) ?? []);
+  const noTexto = semRepeticao(descricao.match(TEMA_NOVO_NO_TEXTO) ?? []);
+
+  if (noTitulo.length) {
+    const base = grupo ? `Parte de uma área conhecida (${grupo.nome}), mas o` : "O";
+    return {
+      tipo: "nova",
+      motivo: `${base} título traz ${entreAspas(noTitulo)}, tema ligado à IA, que só recentemente virou especialidade em cyber.`,
+    };
+  }
+  if (!grupo) {
+    return noTexto.length
+      ? {
+          tipo: "nova",
+          motivo: `O título não corresponde às áreas tradicionais de cyber, e o anúncio cita ${entreAspas(noTexto)}.`,
+        }
+      : {
+          tipo: "indefinida",
+          motivo: "O título não corresponde às áreas tradicionais de cyber, e o anúncio não traz sinais claros de uma carreira nova.",
+        };
+  }
+  const ressalva = noTexto.length ? ` O anúncio também cita ${entreAspas(noTexto)}, um tema mais novo.` : "";
+  return {
+    tipo: "tradicional",
+    motivo: `Área ${grupo.nome}: ${grupo.tradicao}.${ressalva}`,
+  };
 }
 
 /** Tempo de experiência pedido: o maior mínimo citado no texto (ex.: "5+ years"). */
@@ -114,6 +198,7 @@ function anosDeExperiencia(texto: string): number | null {
 export function analisar(titulo: string, descricao: string): Analise {
   return {
     cargo: cargoDe(titulo),
+    carreira: carreiraDe(titulo, descricao),
     comDescricao: descricao.length > 0,
     skills: SKILLS.map(([nome, regra]): [string, number] => [
       nome,

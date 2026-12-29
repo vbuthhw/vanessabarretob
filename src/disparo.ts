@@ -12,7 +12,7 @@ const MINUTO = 60_000;
 export function precisaDeColeta(estado: EstadoEmpresa, agora = Date.now()): boolean {
   const atual = estado.versaoAnalise === VERSAO_ANALISE;
   if (atual && !estado.erro) return false;
-  const espera = atual ? 6 * 60 * MINUTO : 10 * MINUTO;
+  const espera = atual ? 6 * 60 * MINUTO : 3 * MINUTO;
   return !estado.ultimaTentativa || agora - Date.parse(estado.ultimaTentativa) > espera;
 }
 

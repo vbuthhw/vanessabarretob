@@ -48,7 +48,8 @@ export function montarPainel(
       publicadaEm: v.publicadaEm ?? null,
       fechadaEm: v.fechadaEm,
       diasAberta: diasAberta(v, agora),
-      analise: v.analise ?? null,
+      // Análise de uma versão anterior das regras: espera a releitura.
+      analise: v.analise?.carreira ? v.analise : null,
       nova:
         v.status === "aberta" &&
         !v.daPrimeiraColeta &&

@@ -28,18 +28,32 @@ function preencher(select, valores) {
 
 function filtrar({ comStatus = true } = {}) {
   const campos = Object.fromEntries(new FormData(filtros));
-  const { busca, empresa, local } = campos;
+  const { busca, empresa, local, carreira } = campos;
   const status = comStatus ? campos.status : "";
   const palavras = simples(busca).split(/\s+/).filter(Boolean);
   return painel.vagas.filter((v) => {
     const texto = simples([v.empresa, v.titulo, v.area, ...v.locais].join(" "));
     return (
       (!empresa || v.empresa === empresa) &&
+      (!carreira || v.analise?.carreira.tipo === carreira) &&
       (!local || v.locais.includes(local)) &&
       (!status || (status === "nova" ? v.nova : v.status === status)) &&
       palavras.every((p) => texto.includes(p))
     );
   });
+}
+
+const CARREIRAS = {
+  nova: ["Possível nova carreira", "possível nova", "possíveis novas"],
+  tradicional: ["Carreira tradicional", "tradicional", "tradicionais"],
+  indefinida: ["Carreira indefinida", "indefinida", "indefinidas"],
+};
+
+/** Selo da carreira; ao tocar, mostra o motivo. */
+function seloDaCarreira({ tipo, motivo }) {
+  const detalhes = elemento("details", "", `carreira ${tipo}`);
+  detalhes.append(elemento("summary", `${CARREIRAS[tipo][0]}: por quê?`), elemento("p", motivo));
+  return detalhes;
 }
 
 function tempoNoAr(v) {
@@ -62,7 +76,10 @@ function linha(v) {
   link.rel = "noopener noreferrer";
   link.setAttribute("aria-label", `Ver vaga: ${v.titulo}, ${v.empresa}`);
   celula("", v.empresa);
-  celula("", v.titulo, "cargo");
+  const cargo = elemento("div");
+  cargo.append(elemento("span", v.titulo, "titulo"));
+  if (v.analise) cargo.append(seloDaCarreira(v.analise.carreira));
+  celula("", cargo, "cargo");
   celula("Área", v.area || "Não informada");
   celula("Local", v.locais.join("; ") || "Não informado");
   const status = elemento("span", situacao(v), v.nova ? "selo nova" : "selo");
@@ -283,6 +300,23 @@ function resumoDoCargo(vagas) {
   return frases.join(" ");
 }
 
+/** Quantas vagas do grupo são de cada tipo de carreira, com os motivos encontrados. */
+function carreiraDoGrupo(vagas) {
+  const blocos = [elemento("h4", "Tradicional ou nova carreira?")];
+  for (const tipo of Object.keys(CARREIRAS)) {
+    const doTipo = vagas.filter((v) => v.analise.carreira.tipo === tipo);
+    if (!doTipo.length) continue;
+    const motivos = [...new Set(doTipo.map((v) => v.analise.carreira.motivo))];
+    const bloco = elemento("details", "", `carreira ${tipo}`);
+    const lista = elemento("ul");
+    lista.append(...motivos.map((m) => elemento("li", m)));
+    const [, um, varios] = CARREIRAS[tipo];
+    bloco.append(elemento("summary", `${plural(doTipo.length, um, varios)}: por quê?`), lista);
+    blocos.push(bloco);
+  }
+  return blocos;
+}
+
 function mostrarCargos() {
   const vagas = comTexto(visiveis);
   $("nota-cargos").textContent = notaDeAnalise(vagas.length);
@@ -290,7 +324,7 @@ function mostrarCargos() {
     ? Map.groupBy(vagas, (v) => v.analise.cargo)
     : vagas.reduce((m, v) => m.set(v.analise.cargo, [...(m.get(v.analise.cargo) ?? []), v]), new Map());
   const ordenados = [...grupos].sort(
-    ([a, x], [b, y]) => (a === "Outros") - (b === "Outros") || y.length - x.length || a.localeCompare(b, "pt-BR"),
+    ([a, x], [b, y]) => (a === "Other") - (b === "Other") || y.length - x.length || a.localeCompare(b, "pt-BR"),
   );
   $("cargos").replaceChildren(
     ...ordenados.map(([cargo, lista]) => {
@@ -299,6 +333,7 @@ function mostrarCargos() {
         elemento("h3", cargo),
         elemento("p", plural(lista.length, "vaga", "vagas"), "nota"),
         elemento("p", resumoDoCargo(lista)),
+        ...carreiraDoGrupo(lista),
       );
       const skills = contar(lista, (a) => a.skills).slice(0, 6);
       if (skills.length) {
@@ -367,6 +402,11 @@ function mostrarReports() {
     ["Menções a skills", numero(skills.reduce((soma, s) => soma + s[2], 0)),
       `${plural(skills.length, "skill diferente", "skills diferentes")}`],
   ];
+  if (lidas.length) {
+    const novas = lidas.filter((v) => v.analise.carreira.tipo === "nova").length;
+    cartoes.push(["Possíveis novas carreiras", numero(novas),
+      `${Math.round((novas / lidas.length) * 100)}% das vagas abertas analisadas`]);
+  }
   if (skills.length) {
     const [nome, n] = skills[0];
     cartoes.push(["Skill mais pedida", nome, `em ${Math.round((n / lidas.length) * 100)}% dos anúncios`]);
@@ -431,11 +471,12 @@ function exportar() {
     return `"${seguro.replaceAll('"', '""')}"`;
   };
   const linhas = [
-    ["Empresa", "Cargo", "Área", "Local", "Status", "Vista pela 1ª vez", "Publicada em", "Fechada em", "Dias aberta", "Link"],
+    ["Empresa", "Cargo", "Área", "Local", "Status", "Vista pela 1ª vez", "Publicada em", "Fechada em", "Dias aberta", "Tipo de cargo", "Carreira", "Motivo da classificação", "Link"],
     ...visiveis.map((v) => [
       v.empresa, v.titulo, v.area, v.locais.join(" | "), situacao(v), data(v.primeiraVez),
       v.publicadaEm ? data(v.publicadaEm) : "", v.fechadaEm ? data(v.fechadaEm) : "",
-      String(v.diasAberta ?? ""), v.url,
+      String(v.diasAberta ?? ""), v.analise?.cargo ?? "",
+      v.analise ? CARREIRAS[v.analise.carreira.tipo][0] : "", v.analise?.carreira.motivo ?? "", v.url,
     ]),
   ];
   // BOM e ponto e vírgula: o Excel em português abre com acentos e colunas certas.

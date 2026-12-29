@@ -29,6 +29,14 @@
           <option value="">Todas</option>
         </select>
       </label>
+      <label>Carreira
+        <select name="carreira">
+          <option value="">Todas</option>
+          <option value="tradicional">Tradicional</option>
+          <option value="nova">Possível nova</option>
+          <option value="indefinida">Indefinida</option>
+        </select>
+      </label>
     </form>
     <nav aria-label="Seções">
       <button type="button" data-aba="vagas" aria-pressed="true">Vagas</button>
@@ -68,11 +76,12 @@
       <h2>O que cada cargo pede</h2>
       <p class="nota" id="nota-cargos"></p>
       <div id="cargos"></div>
+      <p class="nota">“Possível nova carreira” é um indício automático, não uma definição oficial: a regra procura temas ligados à IA no título e no anúncio. Vagas em áreas consolidadas de cyber, sem esses temas no título, entram como carreira tradicional.</p>
       <p class="nota">Vagas agrupadas pelo título. O resumo é montado a partir do que aparece nos anúncios, sem texto escrito por IA.</p>
     </section>
     <section id="aba-reports" hidden>
       <h2>Números do monitoramento</h2>
-      <p class="nota">Seguem os filtros de busca, empresa e local. O filtro de status não muda esta aba.</p>
+      <p class="nota">Seguem os filtros de busca, empresa, local e carreira. O filtro de status não muda esta aba.</p>
       <dl id="numeros"></dl>
       <div class="grafico">
         <h3>Vagas por mês de publicação</h3>
