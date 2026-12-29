@@ -1,4 +1,5 @@
 import type { EstadoEmpresa, Vaga, VagaColetada } from "./tipos.ts";
+import { analisar, semTextoInstitucional, VERSAO_ANALISE } from "./analise.ts";
 import { ehVagaDeCyber } from "./filtro.ts";
 
 const QUEDA_SUSPEITA = 0.4; // restaram menos de 40% das vagas
@@ -48,10 +49,14 @@ export function aplicarColeta(
     vagas[id] =
       antiga.status === "fechada" ? antiga : { ...antiga, status: "fechada", fechadaEm: agora };
   }
-  for (const vaga of coletadas.filter(ehVagaDeCyber)) {
+  // O texto institucional é identificado comparando TODAS as vagas da empresa.
+  const textos = semTextoInstitucional(coletadas.map((v) => v.descricao));
+  for (const [i, { descricao: _, ...vaga }] of coletadas.entries()) {
+    if (!ehVagaDeCyber(vaga)) continue;
     const antiga = estado.vagas[vaga.id];
     vagas[vaga.id] = {
       ...vaga,
+      analise: analisar(vaga.titulo, textos[i] ?? ""),
       status: "aberta",
       fechadaEm: null,
       primeiraVez: antiga?.primeiraVez ?? agora,
@@ -66,6 +71,7 @@ export function aplicarColeta(
     erro: null,
     totalNoSite: coletadas.length,
     quedasSeguidas: 0,
+    versaoAnalise: VERSAO_ANALISE,
     vagas,
   };
 }

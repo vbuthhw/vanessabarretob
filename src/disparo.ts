@@ -1,15 +1,19 @@
 import type { Empresa, EstadoEmpresa } from "./tipos.ts";
+import { VERSAO_ANALISE } from "./analise.ts";
 import { criarSenha } from "./armazenamento.ts";
 import { falhaAoIniciar } from "./coleta.ts";
 
-const ESPERA_ENTRE_TENTATIVAS = 10 * 60_000;
+const MINUTO = 60_000;
 
-/** Empresa que ainda não teve nenhuma coleta com sucesso (nem tentativa recente). */
-export function precisaDaPrimeiraColeta(estado: EstadoEmpresa, agora = Date.now()): boolean {
-  if (estado.ultimoSucesso) return false;
-  return (
-    !estado.ultimaTentativa || agora - Date.parse(estado.ultimaTentativa) > ESPERA_ENTRE_TENTATIVAS
-  );
+/**
+ * Fora do dia agendado, coleta de novo a empresa que ainda não foi lida com as
+ * regras atuais ou que falhou, para não esperar o dia seguinte.
+ */
+export function precisaDeColeta(estado: EstadoEmpresa, agora = Date.now()): boolean {
+  const atual = estado.versaoAnalise === VERSAO_ANALISE;
+  if (atual && !estado.erro) return false;
+  const espera = atual ? 6 * 60 * MINUTO : 10 * MINUTO;
+  return !estado.ultimaTentativa || agora - Date.parse(estado.ultimaTentativa) > espera;
 }
 
 /** Inicia uma coleta em segundo plano para cada empresa. */

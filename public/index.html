@@ -30,17 +30,72 @@
         </select>
       </label>
     </form>
+    <nav aria-label="Seções">
+      <button type="button" data-aba="vagas" aria-pressed="true">Vagas</button>
+      <button type="button" data-aba="skills" aria-pressed="false">Skills</button>
+      <button type="button" data-aba="cargos" aria-pressed="false">Cargos</button>
+      <button type="button" data-aba="reports" aria-pressed="false">Reports</button>
+    </nav>
+    <section id="aba-vagas">
     <div class="barra">
       <p id="contagem" aria-live="polite"></p>
       <button id="csv" type="button" disabled>Exportar CSV</button>
     </div>
-    <table>
+    <table class="vagas">
       <thead>
         <tr><th>Empresa</th><th>Cargo</th><th>Área</th><th>Local</th><th>Status</th><th>Vista pela 1ª vez</th><th>Link</th></tr>
       </thead>
       <tbody id="linhas"></tbody>
     </table>
     <p id="vazio" hidden></p>
+    </section>
+    <section id="aba-skills" hidden>
+      <h2>Skills mais pedidas</h2>
+      <p class="nota" id="nota-skills"></p>
+      <table class="skills" id="tabela-skills">
+        <thead><tr><th>Skill</th><th>Vagas que pedem</th><th>Menções</th></tr></thead>
+        <tbody id="skills"></tbody>
+      </table>
+      <button id="mais-skills" type="button" hidden></button>
+      <div class="grafico">
+        <h3>Quando saíram as vagas que pedem cada skill</h3>
+        <label>Skill <select id="escolha-skill"></select></label>
+        <div id="historico-skill"></div>
+      </div>
+      <p class="nota">Contagem automática no texto dos anúncios, a partir de uma lista de skills conhecidas. “Vagas que pedem” conta cada vaga uma vez; “Menções” soma todas as repetições. Trechos que a empresa repete em muitos anúncios ficam de fora.</p>
+    </section>
+    <section id="aba-cargos" hidden>
+      <h2>O que cada cargo pede</h2>
+      <p class="nota" id="nota-cargos"></p>
+      <div id="cargos"></div>
+      <p class="nota">Vagas agrupadas pelo título. O resumo é montado a partir do que aparece nos anúncios, sem texto escrito por IA.</p>
+    </section>
+    <section id="aba-reports" hidden>
+      <h2>Números do monitoramento</h2>
+      <p class="nota">Seguem os filtros de busca, empresa e local. O filtro de status não muda esta aba.</p>
+      <dl id="numeros"></dl>
+      <div class="grafico">
+        <h3>Vagas por mês de publicação</h3>
+        <div id="historico-geral"></div>
+      </div>
+      <div class="grafico">
+        <h3>Quanto tempo as vagas ficam abertas até fechar</h3>
+        <div id="tempo-ate-fechar" class="faixas"></div>
+      </div>
+      <div class="grafico">
+        <h3>Vagas fechadas por mês</h3>
+        <div id="historico-fechadas"></div>
+        <p class="nota">Só há registro desde o início do monitoramento, em dezembro de 2026.</p>
+      </div>
+      <div class="rankings">
+        <div><h3>Vagas abertas por empresa</h3><table class="skills"><tbody id="por-empresa"></tbody></table></div>
+        <div><h3>Vagas abertas por tipo de cargo</h3><table class="skills"><tbody id="por-cargo"></tbody></table></div>
+        <div><h3>Locais com mais vagas abertas</h3><table class="skills"><tbody id="por-local"></tbody></table></div>
+      </div>
+      <p class="nota">Os gráficos por mês usam a data de publicação informada pela empresa e só incluem vagas que o robô encontrou. Vagas antigas que já tinham fechado não aparecem, então os meses recentes tendem a parecer maiores. O mês atual ainda está incompleto.</p>
+      <p class="nota">Uma vaga é dada como fechada no dia em que some do site da empresa. O robô olha uma vez por dia, então a data pode ter um dia de diferença. Sumir do site não diz se alguém foi contratado.</p>
+      <p class="nota">Uma vaga com vários locais conta uma vez em cada um. “Novas” são as que surgiram nos últimos 7 dias, depois da primeira coleta.</p>
+    </section>
   </main>
   <footer>
     <p>Projeto pessoal, sem vínculo com as empresas. “Vista pela 1ª vez” é o dia em que o robô encontrou a vaga, não o dia em que ela foi publicada. Confirme os dados no site da empresa.</p>

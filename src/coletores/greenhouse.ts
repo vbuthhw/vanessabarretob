@@ -1,5 +1,6 @@
 import type { VagaColetada } from "../tipos.ts";
-import { buscarJson, comoObjeto, linkObrigatorio, semRepetir, textoObrigatorio } from "../http.ts";
+import { textoDoHtml } from "../analise.ts";
+import { buscarJson, comoObjeto, dataOuNula, linkObrigatorio, semRepetir, textoObrigatorio } from "../http.ts";
 
 /** Job Board API: https://developers.greenhouse.io/job-board */
 export async function coletarGreenhouse(quadro: string): Promise<VagaColetada[]> {
@@ -23,6 +24,8 @@ export async function coletarGreenhouse(quadro: string): Promise<VagaColetada[]>
       area: semRepetir(areas.map((a: unknown) => comoObjeto(a).name)).join(" / "),
       locais: semRepetir(typeof local === "string" ? local.split(/[|;]/) : []),
       url: linkObrigatorio(vaga.absolute_url, "absolute_url"),
+      publicadaEm: dataOuNula(vaga.first_published),
+      descricao: typeof vaga.content === "string" ? textoDoHtml(vaga.content) : "",
     };
   });
 }

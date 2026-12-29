@@ -9,5 +9,5 @@ export default async (req: Request, context: Context) => {
 };
 
 export const config: Config = {
-  schedule: "0 9 * * *", // 9h UTC = 6h em Brasília
+  schedule: "0 9 * * *", // todo dia, 9h UTC = 6h em Brasília
 };

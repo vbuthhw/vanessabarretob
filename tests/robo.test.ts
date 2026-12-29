@@ -61,6 +61,7 @@ const painel = async () => {
 const vagaG = (id: number, title: string) => ({
   id, title, absolute_url: `https://exemplo.invalid/g/${id}`,
   location: { name: "Cidade A | Cidade B" }, departments: [{ name: "Security" }],
+  content: "&lt;p&gt;Python and AWS&lt;/p&gt;",
 });
 const respostaG = (jobs: unknown[], total = jobs.length) => () => Response.json({ jobs, meta: { total } });
 
@@ -80,6 +81,10 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   assert.ok(p.vagas.every((v) => !v.nova));
   assert.deepEqual(p.vagas.find((v) => v.empresa === "OpenAI")?.locais, ["Cidade C", "Cidade D"]);
   assert.deepEqual(p.vagas.find((v) => v.empresa === "Anthropic")?.locais, ["Cidade A", "Cidade B"]);
+
+  const daAnthropic = p.vagas.find((v) => v.empresa === "Anthropic");
+  assert.deepEqual(daAnthropic?.analise?.skills, [["Python", 1], ["AWS", 1]]);
+  assert.ok(!JSON.stringify(p).includes("Python and AWS"));
 
   // Uma empresa muda; a outra falha e mantém as vagas abertas.
   greenhouse = respostaG([vagaG(2, "Engineer 2"), vagaG(3, "Engineer 3")]);

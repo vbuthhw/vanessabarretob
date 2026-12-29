@@ -26,8 +26,10 @@ function preencher(select, valores) {
   select.value = escolhido;
 }
 
-function filtrar() {
-  const { busca, empresa, local, status } = Object.fromEntries(new FormData(filtros));
+function filtrar({ comStatus = true } = {}) {
+  const campos = Object.fromEntries(new FormData(filtros));
+  const { busca, empresa, local } = campos;
+  const status = comStatus ? campos.status : "";
   const palavras = simples(busca).split(/\s+/).filter(Boolean);
   return painel.vagas.filter((v) => {
     const texto = simples([v.empresa, v.titulo, v.area, ...v.locais].join(" "));
@@ -38,6 +40,12 @@ function filtrar() {
       palavras.every((p) => texto.includes(p))
     );
   });
+}
+
+function tempoNoAr(v) {
+  const dias = v.diasAberta === null ? "" : v.diasAberta === 1 ? "1 dia" : `${v.diasAberta} dias`;
+  if (v.status === "aberta") return v.diasAberta === 0 ? "desde hoje" : dias && `há ${dias}`;
+  return `em ${data(v.fechadaEm)}${dias && `, após ${dias}`}`;
 }
 
 function linha(v) {
@@ -57,7 +65,11 @@ function linha(v) {
   celula("", v.titulo, "cargo");
   celula("Área", v.area || "Não informada");
   celula("Local", v.locais.join("; ") || "Não informado");
-  celula("Status", elemento("span", situacao(v), v.nova ? "selo nova" : "selo"));
+  const status = elemento("span", situacao(v), v.nova ? "selo nova" : "selo");
+  const tempo = elemento("span", tempoNoAr(v), "tempo");
+  const conjunto = elemento("span");
+  conjunto.append(status, " ", tempo);
+  celula("Status", conjunto);
   celula("Vista pela 1ª vez", data(v.primeiraVez), "data");
   celula("", link);
   return tr;
@@ -68,11 +80,334 @@ function mostrar() {
   $("linhas").replaceChildren(...visiveis.map(linha));
   $("contagem").textContent = visiveis.length === 1 ? "1 vaga" : `${visiveis.length} vagas`;
   $("csv").disabled = visiveis.length === 0;
+  mostrarSkills();
+  mostrarCargos();
+  mostrarReports();
   $("vazio").hidden = visiveis.length > 0;
   $("vazio").textContent = painel.ultimaColeta
     ? "Nenhuma vaga com esses filtros."
     : "O robô está buscando as vagas pela primeira vez. Esta página se atualiza sozinha.";
 }
+
+const SKILLS_INICIAIS = 15;
+let todasAsSkills = false;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const comTexto = (vagas) => vagas.filter((v) => v.analise?.comDescricao);
+
+/** [nome, vagas em que aparece, total de menções], da mais pedida para a menos. */
+function contar(vagas, itensDe) {
+  const total = new Map();
+  for (const v of vagas) {
+    for (const [nome, vezes] of itensDe(v.analise)) {
+      const [emVagas, mencoes] = total.get(nome) ?? [0, 0];
+      total.set(nome, [emVagas + 1, mencoes + vezes]);
+    }
+  }
+  return [...total]
+    .map(([nome, [emVagas, mencoes]]) => [nome, emVagas, mencoes])
+    .sort((a, b) => b[1] - a[1] || b[2] - a[2] || a[0].localeCompare(b[0], "pt-BR"));
+}
+
+function notaDeAnalise(quantidade) {
+  if (quantidade) {
+    return `Com base em ${plural(quantidade, "anúncio", "anúncios")}, de acordo com os filtros acima.`;
+  }
+  return aguardando()
+    ? "O robô está lendo as descrições das vagas. Esta página se atualiza sozinha."
+    : "Nenhuma descrição de vaga para analisar com esses filtros.";
+}
+
+const MESES_NO_GRAFICO = 12;
+const mesDe = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: fuso }).slice(0, 7);
+
+/** Histograma por mês (de publicação ou de fechamento), com a média móvel de 3 meses como tendência. */
+function histograma(vagas, campo = "publicadaEm") {
+  const verbo = campo === "publicadaEm" ? "publicada" : "fechada";
+  const datadas = vagas.filter((v) => v[campo]);
+  if (!datadas.length) return elemento("p", "Sem datas de publicação para montar o gráfico.", "nota");
+
+  const porMes = new Map();
+  for (const v of datadas) porMes.set(mesDe(v[campo]), (porMes.get(mesDe(v[campo])) ?? 0) + 1);
+  const [anoAtual, mesAtual] = mesDe(new Date()).split("-").map(Number);
+  // Dois meses a mais no início, para a média já começar completa.
+  const meses = Array.from({ length: MESES_NO_GRAFICO + 2 }, (_, i) => {
+    const d = new Date(Date.UTC(anoAtual, mesAtual - MESES_NO_GRAFICO - 2 + i, 1));
+    const chave = d.toISOString().slice(0, 7);
+    return { d, chave, n: porMes.get(chave) ?? 0 };
+  });
+  const media = meses.slice(2).map((_, i) => (meses[i].n + meses[i + 1].n + meses[i + 2].n) / 3);
+  const visiveisNoGrafico = meses.slice(2);
+  const maximo = Math.max(1, ...visiveisNoGrafico.map((m) => m.n), ...media);
+  const altura = (n) => (n / maximo) * 85; // sobra espaço para o número
+
+  const nomeDoMes = (d, opcoes) => d.toLocaleDateString("pt-BR", { timeZone: "UTC", ...opcoes });
+  const colunas = elemento("div", "", "colunas");
+  const eixo = elemento("div", "", "eixo");
+  visiveisNoGrafico.forEach(({ d, n }, i) => {
+    const coluna = elemento("div", "", "coluna");
+    coluna.title = `${nomeDoMes(d, { month: "long", year: "numeric" })}: ${plural(n, "vaga", "vagas")}; tendência ${media[i].toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`;
+    const barra = elemento("span", "", "barra-mes");
+    barra.style.height = `${altura(n)}%`;
+    coluna.append(elemento("span", String(n), "contagem-mes"), barra);
+    colunas.append(coluna);
+    const rotulo = elemento("span", nomeDoMes(d, { month: "short" }).replace(".", ""));
+    if (i === 0 || d.getUTCMonth() === 0) rotulo.append(elemento("small", String(d.getUTCFullYear())));
+    eixo.append(rotulo);
+  });
+
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const curva = document.createElementNS(svgNs, "polyline");
+  curva.setAttribute(
+    "points",
+    media.map((n, i) => `${((i + 0.5) / MESES_NO_GRAFICO) * 100},${100 - altura(n)}`).join(" "),
+  );
+  svg.append(curva);
+  colunas.append(svg);
+
+  const legenda = elemento("p", "", "legenda");
+  legenda.append(
+    elemento("span", `Vagas ${verbo}s`, "chave-barra"),
+    elemento("span", "Tendência (média de 3 meses)", "chave-linha"),
+  );
+  const figura = elemento("figure");
+  figura.append(legenda, colunas, eixo);
+  const fora = datadas.length - visiveisNoGrafico.reduce((soma, m) => soma + m.n, 0);
+  const semData = vagas.length - datadas.length;
+  const avisos = [
+    fora && `${plural(fora, `vaga ${verbo}`, `vagas ${verbo}s`)} há mais de ${MESES_NO_GRAFICO} meses`,
+    semData && `${plural(semData, "vaga", "vagas")} sem data`,
+  ].filter(Boolean);
+  if (avisos.length) figura.append(elemento("figcaption", `Fora do gráfico: ${avisos.join(" e ")}.`, "nota"));
+  return figura;
+}
+
+const FAIXAS = [
+  ["Até 7 dias", 7], ["8 a 14 dias", 14], ["15 a 30 dias", 30],
+  ["31 a 60 dias", 60], ["61 a 90 dias", 90], ["Mais de 90 dias", Infinity],
+];
+const medianaDe = (numeros) => {
+  const n = numeros.toSorted ? numeros.toSorted((a, b) => a - b) : [...numeros].sort((a, b) => a - b);
+  const meio = n.length >> 1;
+  return n.length % 2 ? n[meio] : (n[meio - 1] + n[meio]) / 2;
+};
+
+function tempoAteFechar(fechadas) {
+  const dias = fechadas.map((v) => v.diasAberta).filter((d) => d !== null);
+  if (!dias.length) {
+    const aviso = fechadas.length
+      ? "As vagas que fecharam até agora não têm data de publicação para calcular o tempo."
+      : "Ainda não há vagas fechadas. O gráfico aparece quando a primeira sair do site da empresa.";
+    return elemento("p", aviso, "nota");
+  }
+  const contagens = FAIXAS.map(([nome, ate], i) => [
+    nome, dias.filter((d) => d <= ate && d > (FAIXAS[i - 1]?.[1] ?? -1)).length,
+  ]);
+  const maximo = Math.max(...contagens.map(([, n]) => n));
+  const tabela = elemento("table", "", "skills");
+  const corpo = elemento("tbody");
+  for (const [nome, n] of contagens) {
+    const tr = elemento("tr");
+    tr.append(elemento("td", nome), celulaComBarra(n / maximo, String(n)));
+    corpo.append(tr);
+  }
+  tabela.append(corpo);
+  return tabela;
+}
+
+function mostrarHistoricoDaSkill() {
+  const skill = $("escolha-skill").value;
+  const vagas = comTexto(visiveis).filter((v) => v.analise.skills.some(([nome]) => nome === skill));
+  $("historico-skill").replaceChildren(histograma(vagas));
+}
+
+function celulaComBarra(fracao, rotulo) {
+  const td = elemento("td", "", "medida");
+  const barra = elemento("span", "", "barra-skill");
+  barra.style.width = `${fracao * 100}%`;
+  barra.hidden = fracao === 0;
+  const trilho = elemento("span", "", "trilho");
+  trilho.append(barra);
+  td.append(trilho, elemento("span", rotulo, "numero"));
+  return td;
+}
+
+function mostrarSkills() {
+  const vagas = comTexto(visiveis);
+  const skills = contar(vagas, (a) => a.skills);
+  $("nota-skills").textContent = notaDeAnalise(vagas.length);
+  $("tabela-skills").hidden = skills.length === 0;
+  $("skills").replaceChildren(
+    ...skills.slice(0, todasAsSkills ? undefined : SKILLS_INICIAIS).map(([nome, n, mencoes]) => {
+      const tr = elemento("tr");
+      const porcento = Math.round((n / vagas.length) * 100);
+      const medida = celulaComBarra(n / skills[0][1], `${n} (${porcento}%)`);
+      tr.append(elemento("td", nome), medida, elemento("td", String(mencoes), "numero"));
+      return tr;
+    }),
+  );
+  const escolha = $("escolha-skill");
+  const anterior = escolha.value;
+  escolha.replaceChildren(...skills.map(([nome, n]) => new Option(`${nome} (${n})`, nome)));
+  if (skills.some(([nome]) => nome === anterior)) escolha.value = anterior;
+  escolha.closest(".grafico").hidden = skills.length === 0;
+  mostrarHistoricoDaSkill();
+  $("mais-skills").hidden = skills.length <= SKILLS_INICIAIS;
+  $("mais-skills").textContent = todasAsSkills
+    ? "Mostrar menos"
+    : `Mostrar todas as ${skills.length} skills`;
+}
+
+const juntar = (itens) => new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(itens);
+
+function resumoDoCargo(vagas) {
+  const frases = [];
+  const atividades = contar(vagas, (a) => a.atividades.map((nome) => [nome, 1])).slice(0, 4);
+  if (atividades.length) {
+    frases.push(`Os anúncios falam principalmente em ${juntar(atividades.map(([nome]) => nome))}.`);
+  }
+  const anos = vagas.map((v) => v.analise.anos).filter((n) => n !== null).sort((a, b) => a - b);
+  if (anos.length) {
+    const [menor, maior] = [anos[0], anos.at(-1)];
+    const faixa =
+      menor === maior ? plural(menor, "ano", "anos") : `de ${menor} a ${plural(maior, "ano", "anos")}`;
+    frases.push(
+      `Experiência mínima pedida: ${faixa} (informada em ${anos.length} de ${plural(vagas.length, "anúncio", "anúncios")}).`,
+    );
+  } else {
+    frases.push("Os anúncios não informam anos mínimos de experiência.");
+  }
+  return frases.join(" ");
+}
+
+function mostrarCargos() {
+  const vagas = comTexto(visiveis);
+  $("nota-cargos").textContent = notaDeAnalise(vagas.length);
+  const grupos = Map.groupBy
+    ? Map.groupBy(vagas, (v) => v.analise.cargo)
+    : vagas.reduce((m, v) => m.set(v.analise.cargo, [...(m.get(v.analise.cargo) ?? []), v]), new Map());
+  const ordenados = [...grupos].sort(
+    ([a, x], [b, y]) => (a === "Outros") - (b === "Outros") || y.length - x.length || a.localeCompare(b, "pt-BR"),
+  );
+  $("cargos").replaceChildren(
+    ...ordenados.map(([cargo, lista]) => {
+      const bloco = elemento("article");
+      bloco.append(
+        elemento("h3", cargo),
+        elemento("p", plural(lista.length, "vaga", "vagas"), "nota"),
+        elemento("p", resumoDoCargo(lista)),
+      );
+      const skills = contar(lista, (a) => a.skills).slice(0, 6);
+      if (skills.length) {
+        const ul = elemento("ul", "", "etiquetas");
+        ul.append(...skills.map(([nome, n]) => elemento("li", `${nome} · ${plural(n, "vaga", "vagas")}`)));
+        bloco.append(elemento("h4", "Skills mais citadas"), ul);
+      }
+      bloco.append(elemento("h4", "Vagas por mês de publicação"), histograma(lista));
+      const detalhes = elemento("details");
+      const titulos = elemento("ul");
+      titulos.append(
+        ...lista.map((v) => {
+          const li = elemento("li");
+          const link = elemento("a", `${v.titulo} (${v.empresa})`);
+          link.href = v.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          li.append(link);
+          return li;
+        }),
+      );
+      detalhes.append(elemento("summary", "Ver as vagas deste grupo"), titulos);
+      bloco.append(detalhes);
+      return bloco;
+    }),
+  );
+}
+
+function ranking(id, vagas, nomesDe) {
+  const total = new Map();
+  for (const v of vagas) for (const nome of nomesDe(v)) total.set(nome, (total.get(nome) ?? 0) + 1);
+  const ordem = [...total]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))
+    .slice(0, 10);
+  $(id).replaceChildren(
+    ...ordem.map(([nome, n]) => {
+      const tr = elemento("tr");
+      tr.append(elemento("td", nome), celulaComBarra(n / ordem[0][1], String(n)));
+      return tr;
+    }),
+  );
+}
+
+function mostrarReports() {
+  const todas = filtrar({ comStatus: false });
+  const abertas = todas.filter((v) => v.status === "aberta");
+  const lidas = comTexto(abertas);
+  const skills = contar(lidas, (a) => a.skills);
+  const anos = lidas.map((v) => v.analise.anos).filter((n) => n !== null);
+  const mediana = medianaDe(anos);
+  const fechadas = todas.filter((v) => v.status === "fechada");
+  const diasAteFechar = fechadas.map((v) => v.diasAberta).filter((d) => d !== null);
+  const numero = (n) => n.toLocaleString("pt-BR");
+
+  const cartoes = [
+    ["Vagas abertas", numero(abertas.length)],
+    ["Vagas novas", numero(abertas.filter((v) => v.nova).length), "nos últimos 7 dias"],
+    ["Vagas fechadas", numero(fechadas.length), "desde o início do monitoramento"],
+    diasAteFechar.length
+      ? ["Tempo típico até fechar", plural(Math.round(medianaDe(diasAteFechar)), "dia", "dias"),
+        `mediana de ${plural(diasAteFechar.length, "vaga fechada", "vagas fechadas")}`]
+      : ["Tempo típico até fechar", "–", fechadas.length ? "sem data de publicação" : "ainda sem vagas fechadas"],
+    ["Empresas com vagas abertas", numero(new Set(abertas.map((v) => v.empresa)).size),
+      `de ${painel.empresas.length} monitoradas`],
+    ["Locais", numero(new Set(abertas.flatMap((v) => v.locais)).size), "com vagas abertas"],
+    ["Menções a skills", numero(skills.reduce((soma, s) => soma + s[2], 0)),
+      `${plural(skills.length, "skill diferente", "skills diferentes")}`],
+  ];
+  if (skills.length) {
+    const [nome, n] = skills[0];
+    cartoes.push(["Skill mais pedida", nome, `em ${Math.round((n / lidas.length) * 100)}% dos anúncios`]);
+  }
+  if (anos.length) {
+    cartoes.push(["Experiência mínima típica", `${numero(mediana)} ${mediana === 1 ? "ano" : "anos"}`,
+      `mediana de ${plural(anos.length, "anúncio que informa", "anúncios que informam")}`]);
+  }
+  $("numeros").replaceChildren(
+    ...cartoes.map(([rotulo, valor, detalhe]) => {
+      const cartao = elemento("div");
+      cartao.append(elemento("dt", rotulo), elemento("dd", valor, /^[\d–]/.test(valor) ? "valor" : "valor em-texto"));
+      if (detalhe) cartao.append(elemento("dd", detalhe, "detalhe"));
+      return cartao;
+    }),
+  );
+  $("historico-geral").replaceChildren(histograma(todas));
+  $("tempo-ate-fechar").replaceChildren(tempoAteFechar(fechadas));
+  $("historico-fechadas").replaceChildren(
+    fechadas.length
+      ? histograma(fechadas, "fechadaEm")
+      : elemento("p", "Nenhuma vaga fechou desde o início do monitoramento.", "nota"),
+  );
+  ranking("por-empresa", abertas, (v) => [v.empresa]);
+  ranking("por-cargo", lidas, (v) => [v.analise.cargo]);
+  ranking("por-local", abertas, (v) => v.locais);
+}
+
+for (const botao of document.querySelectorAll("[data-aba]")) {
+  botao.addEventListener("click", () => {
+    for (const b of document.querySelectorAll("[data-aba]")) {
+      b.setAttribute("aria-pressed", String(b === botao));
+      $(`aba-${b.dataset.aba}`).hidden = b !== botao;
+    }
+  });
+}
+$("escolha-skill").addEventListener("change", mostrarHistoricoDaSkill);
+$("mais-skills").addEventListener("click", () => {
+  todasAsSkills = !todasAsSkills;
+  mostrarSkills();
+});
 
 function mostrarColeta() {
   $("coleta").textContent = painel.ultimaColeta
@@ -96,9 +431,11 @@ function exportar() {
     return `"${seguro.replaceAll('"', '""')}"`;
   };
   const linhas = [
-    ["Empresa", "Cargo", "Área", "Local", "Status", "Vista pela 1ª vez", "Link"],
+    ["Empresa", "Cargo", "Área", "Local", "Status", "Vista pela 1ª vez", "Publicada em", "Fechada em", "Dias aberta", "Link"],
     ...visiveis.map((v) => [
-      v.empresa, v.titulo, v.area, v.locais.join(" | "), situacao(v), data(v.primeiraVez), v.url,
+      v.empresa, v.titulo, v.area, v.locais.join(" | "), situacao(v), data(v.primeiraVez),
+      v.publicadaEm ? data(v.publicadaEm) : "", v.fechadaEm ? data(v.fechadaEm) : "",
+      String(v.diasAberta ?? ""), v.url,
     ]),
   ];
   // BOM e ponto e vírgula: o Excel em português abre com acentos e colunas certas.
@@ -110,7 +447,7 @@ function exportar() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-const aguardando = () => painel.empresas.some((e) => !e.ultimoSucesso && !e.falha);
+const aguardando = () => painel.empresas.some((e) => !e.analisada && !e.falha);
 
 function mostrarPainel() {
   preencher(filtros.elements.empresa, painel.empresas.map((e) => e.nome));

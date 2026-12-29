@@ -1,6 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
+import { VERSAO_ANALISE } from "../../src/analise.ts";
 import { lerEstado } from "../../src/armazenamento.ts";
-import { dispararColetas, precisaDaPrimeiraColeta } from "../../src/disparo.ts";
+import { dispararColetas, precisaDeColeta } from "../../src/disparo.ts";
 import { EMPRESAS } from "../../src/empresas.ts";
 import { montarPainel } from "../../src/painel.ts";
 
@@ -9,11 +10,11 @@ export default async (req: Request, context: Context) => {
     EMPRESAS.map(async (empresa) => ({ empresa, estado: await lerEstado(empresa.id) })),
   );
 
-  // Site ou empresa recém-adicionados: não espera até as 6h.
-  const semDados = itens.filter((i) => precisaDaPrimeiraColeta(i.estado)).map((i) => i.empresa);
+  // Empresa nova, com falha ou com regras alteradas: não espera o dia seguinte.
+  const semDados = itens.filter((i) => precisaDeColeta(i.estado)).map((i) => i.empresa);
   if (semDados.length) context.waitUntil(dispararColetas(semDados, context.site.url ?? req.url));
 
-  const completo = itens.every((i) => i.estado.ultimoSucesso);
+  const completo = itens.every((i) => i.estado.versaoAnalise === VERSAO_ANALISE);
   return Response.json(montarPainel(itens), {
     headers: {
       "cache-control": "public, max-age=0, must-revalidate",

@@ -1,13 +1,14 @@
 // Todos os dados destes testes são fictícios; nada daqui vai para o site.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { analisar, cargoDe, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
 import { ehVagaDeCyber } from "../src/filtro.ts";
 import { aplicarColeta, estadoVazio, registrarFalha } from "../src/historico.ts";
 import { montarPainel } from "../src/painel.ts";
 import type { VagaColetada } from "../src/tipos.ts";
 
 const vaga = (id: string, titulo = "Security Engineer"): VagaColetada => ({
-  id, titulo, area: "", locais: ["Teste"], url: `https://exemplo.invalid/${id}`,
+  id, titulo, area: "", locais: ["Teste"], url: `https://exemplo.invalid/${id}`, publicadaEm: null, descricao: "",
 });
 const varias = (n: number) => Array.from({ length: n }, (_, i) => vaga(String(i)));
 const dia = (n: number) => `2026-01-${String(n).padStart(2, "0")}T09:00:00.000Z`;
@@ -45,6 +46,17 @@ test("identifica vagas novas, fechadas e reabertas", () => {
 
   const painel = montarPainel([{ empresa: { id: "x", nome: "X" }, estado: d2 }], Date.parse(dia(3)));
   assert.deepEqual(painel.vagas.filter((v) => v.nova).map((v) => v.url), ["https://exemplo.invalid/c"]);
+  // Publicada em 1/jan (primeira vez vista depois da primeira coleta) e fechada em 5/jan.
+  const x = { ...vaga("n"), publicadaEm: dia(1) };
+  const aberta = aplicarColeta(d1, [vaga("b"), x, vaga("s")], dia(2));
+  const fechada = aplicarColeta(aberta, [vaga("b")], dia(5));
+  const dias = Object.fromEntries(
+    montarPainel([{ empresa: { id: "x", nome: "X" }, estado: fechada }], Date.parse(dia(9)))
+      .vagas.map((v) => [v.url.at(-1), v.diasAberta]),
+  );
+  // "a" já existia na primeira coleta e não tem data: a duração é desconhecida.
+  assert.deepEqual(dias, { a: null, b: null, n: 4, s: 3 });
+
   const depois = montarPainel([{ empresa: { id: "x", nome: "X" }, estado: d2 }], Date.parse(dia(20)));
   assert.equal(depois.vagas.filter((v) => v.nova).length, 0);
   assert.match(depois.empresas[0]?.falha ?? "", /36 horas/);
@@ -62,4 +74,42 @@ test("falha, lista vazia e queda brusca não fecham vagas", () => {
   const queda3 = aplicarColeta(aplicarColeta(queda1, varias(5), dia(3)), varias(5), dia(4));
   assert.equal(queda3.erro, null);
   assert.equal(queda3.vagas["10"]?.status, "fechada");
+});
+
+test("conta skills por menção, sem confundir palavras parecidas", () => {
+  const { skills, anos, atividades } = analisar(
+    "Security Engineer",
+    "Python, Go, and Rust. More python! Identity and Access Management (IAM) in AWS.\n" +
+      "We go to market with JavaScript. 5+ years of security experience; 8-10 years of experience.\n" +
+      "Founded 15 years ago. Automate the incident response.",
+  );
+  const conta = Object.fromEntries(skills);
+  assert.equal(conta.Python, 2);
+  assert.equal(conta.Go, 1);
+  assert.equal(conta.Rust, 1);
+  assert.equal(conta["Gestão de identidade e acesso (IAM)"], 1);
+  assert.equal(conta["JavaScript/TypeScript"], 1);
+  assert.equal(conta.Java, undefined);
+  assert.equal(anos, 8);
+  assert.ok(atividades.includes("investigar e responder a incidentes"));
+  // Regras globais não podem guardar posição entre uma vaga e outra.
+  assert.equal(Object.fromEntries(analisar("x", "python").skills).Python, 1);
+});
+
+test("agrupa cargos pelo título", () => {
+  assert.equal(cargoDe("Detection & Response Engineer"), "Detecção e resposta");
+  assert.equal(cargoDe("Red-Team Lead"), "Segurança ofensiva");
+  assert.equal(cargoDe("Security Compliance Manager"), "Riscos e conformidade (GRC)");
+  assert.equal(cargoDe("Security Engineer"), "Engenharia de segurança (geral)");
+  assert.equal(cargoDe("Recruiter"), "Outros");
+});
+
+test("limpa o HTML e tira o texto institucional", () => {
+  assert.equal(
+    textoDoHtml("&lt;p&gt;C++ &amp;amp; Go&lt;/p&gt;&lt;ul&gt;&lt;li&gt;AWS&amp;nbsp;ok&lt;/li&gt;&lt;/ul&gt;"),
+    "C++ & Go\nAWS ok",
+  );
+  assert.equal(textoDoHtml("<p>A &lt;b&gt;</p><p>B</p>"), "A <b>\nB");
+  const textos = Array.from({ length: 10 }, (_, i) => `Sobre a empresa: Python\nVaga ${i}`);
+  assert.equal(semTextoInstitucional(textos)[3], "Vaga 3");
 });

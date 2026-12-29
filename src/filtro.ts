@@ -1,5 +1,5 @@
 // Pontuação vira espaço, então "red-team" e "Cyber/Security" também são achados.
-const normalizar = (texto: string) =>
+export const normalizar = (texto: string) =>
   texto
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

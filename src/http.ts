@@ -41,6 +41,11 @@ export function linkObrigatorio(valor: unknown, campo: string): string {
   return link;
 }
 
+export function dataOuNula(valor: unknown): string | null {
+  const data = typeof valor === "string" ? new Date(valor) : null;
+  return data && !Number.isNaN(data.getTime()) ? data.toISOString() : null;
+}
+
 export const semRepetir = (itens: unknown[]): string[] => [
   ...new Set(
     itens.filter((i): i is string => typeof i === "string").map((i) => i.trim()).filter(Boolean),

@@ -5,9 +5,26 @@ export interface VagaColetada {
   area: string;
   locais: string[];
   url: string;
+  /** Data de publicação informada pela empresa, se houver. */
+  publicadaEm: string | null;
+  /** Texto puro do anúncio. É analisado e não fica guardado. */
+  descricao: string;
 }
 
-export interface Vaga extends VagaColetada {
+/** O que foi encontrado na descrição da vaga. */
+export interface Analise {
+  cargo: string;
+  comDescricao: boolean;
+  /** Skill e quantas vezes ela é mencionada. */
+  skills: [string, number][];
+  atividades: string[];
+  anos: number | null;
+}
+
+export interface Vaga extends Omit<VagaColetada, "descricao" | "publicadaEm"> {
+  publicadaEm?: string | null;
+  /** Ausente em vagas gravadas antes de a análise existir. */
+  analise?: Analise;
   status: "aberta" | "fechada";
   /** Data em que o robô viu a vaga pela primeira vez. */
   primeiraVez: string;
@@ -26,6 +43,8 @@ export interface EstadoEmpresa {
   totalNoSite: number;
   /** Coletas seguidas rejeitadas por queda brusca no total. */
   quedasSeguidas: number;
+  /** Versão das regras de análise usada na última coleta aceita. */
+  versaoAnalise?: number;
   vagas: Record<string, Vaga>;
 }
 

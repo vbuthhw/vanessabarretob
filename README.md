@@ -6,11 +6,12 @@ Site em português que coleta todos os dias vagas de cybersecurity e guarda o hi
 
 ## Como funciona
 
-- `netlify/functions/agendador.mts`: roda às 9h UTC (6h em Brasília) e dispara uma coleta por empresa.
+- `netlify/functions/agendador.mts`: roda todo dia às 9h UTC (6h em Brasília) e dispara uma coleta por empresa.
 - `netlify/functions/coletar.mts`: coleta uma empresa em segundo plano (limite de 15 minutos).
 - `netlify/functions/vagas.mts`: entrega os dados para a página em `public/`.
 - `src/filtro.ts`: termos de inclusão e exclusão.
 - `src/historico.ts`: regras de vaga nova e fechada. Uma coleta que falha não fecha vagas.
+- `src/analise.ts`: lista de skills, grupos de cargos e regras do resumo. Ao mudar, aumente `VERSAO_ANALISE`.
 - `src/empresas.ts`: lista de empresas.
 
 ## Comandos

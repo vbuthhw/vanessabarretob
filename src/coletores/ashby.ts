@@ -1,5 +1,6 @@
 import type { VagaColetada } from "../tipos.ts";
-import { buscarJson, comoObjeto, linkObrigatorio, semRepetir, textoObrigatorio } from "../http.ts";
+import { textoDoHtml } from "../analise.ts";
+import { buscarJson, comoObjeto, dataOuNula, linkObrigatorio, semRepetir, textoObrigatorio } from "../http.ts";
 
 /** Job Postings API: https://developers.ashbyhq.com/docs/public-job-posting-api */
 export async function coletarAshby(quadro: string): Promise<VagaColetada[]> {
@@ -19,6 +20,11 @@ export async function coletarAshby(quadro: string): Promise<VagaColetada[]> {
         area: semRepetir([vaga.department, vaga.team]).join(" / "),
         locais: semRepetir([vaga.location, ...outros.map((l: unknown) => comoObjeto(l).location)]),
         url: linkObrigatorio(vaga.jobUrl, "jobUrl"),
+        publicadaEm: dataOuNula(vaga.publishedAt),
+        descricao:
+          typeof vaga.descriptionHtml === "string"
+            ? textoDoHtml(vaga.descriptionHtml)
+            : typeof vaga.descriptionPlain === "string" ? vaga.descriptionPlain : "",
       };
     });
 }

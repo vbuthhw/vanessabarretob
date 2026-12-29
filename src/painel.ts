@@ -1,7 +1,19 @@
-import type { Empresa, EstadoEmpresa } from "./tipos.ts";
+import type { Empresa, EstadoEmpresa, Vaga } from "./tipos.ts";
+import { VERSAO_ANALISE } from "./analise.ts";
 
 const HORA = 3_600_000;
 const DIAS_COMO_NOVA = 7;
+
+/**
+ * Dias desde a publicação até o fechamento (ou até agora). Sem data de
+ * publicação não dá para saber: a vaga pode ser anterior ao monitoramento.
+ */
+function diasAberta(vaga: Vaga, agora: number): number | null {
+  const inicio = vaga.publicadaEm ?? (vaga.daPrimeiraColeta ? null : vaga.primeiraVez);
+  if (!inicio) return null;
+  const fim = vaga.fechadaEm ? Date.parse(vaga.fechadaEm) : agora;
+  return Math.max(0, Math.floor((fim - Date.parse(inicio)) / (24 * HORA)));
+}
 
 /** Motivo da falha atual, inclusive quando a coleta travou ou deixou de rodar. */
 function falhaAtual(estado: EstadoEmpresa, agora: number): string | null {
@@ -22,6 +34,7 @@ export function montarPainel(
     nome: empresa.nome,
     ultimoSucesso: estado.ultimoSucesso,
     falha: falhaAtual(estado, agora),
+    analisada: estado.versaoAnalise === VERSAO_ANALISE,
   }));
   const vagas = itens.flatMap(({ empresa, estado }) =>
     Object.values(estado.vagas).map((v) => ({
@@ -32,6 +45,10 @@ export function montarPainel(
       url: v.url,
       status: v.status,
       primeiraVez: v.primeiraVez,
+      publicadaEm: v.publicadaEm ?? null,
+      fechadaEm: v.fechadaEm,
+      diasAberta: diasAberta(v, agora),
+      analise: v.analise ?? null,
       nova:
         v.status === "aberta" &&
         !v.daPrimeiraColeta &&

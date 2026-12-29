@@ -6,6 +6,8 @@
   --suave: light-dark(#52636c, #9db0b9);
   --linha: light-dark(#d5dde1, #2c3a41);
   --destaque: light-dark(#0b6470, #6fd0dc);
+  --barra: light-dark(#0080a0, #2a9fae);
+  --tendencia: light-dark(#c2540a, #d9772b);
   --nova: light-dark(#e3f4ee, #16352e);
   --nova-texto: light-dark(#0c5a43, #8fe0c4);
   --aviso: light-dark(#fff3da, #3a2d10);
@@ -37,11 +39,63 @@ a { color: var(--destaque); }
 table { width: 100%; border-collapse: collapse; }
 td { overflow-wrap: break-word; }
 
+nav { display: flex; gap: .5rem; margin-top: 1rem; border-bottom: 1px solid var(--linha); }
+nav button { flex: 1; padding-inline: .25rem; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--suave); }
+nav button[aria-pressed="true"] { color: var(--destaque); border-color: var(--destaque); }
+h2 { font-size: 1.25rem; margin: 1.25rem 0 0; }
+h3 { font-size: 1.125rem; margin: 0; }
+h4 { font-size: .875rem; margin: .75rem 0 .35rem; color: var(--suave); }
+.nota { color: var(--suave); font-size: .875rem; margin: .25rem 0 1rem; }
+.skills { background: var(--painel); }
+.skills th, .skills td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--linha); }
+.skills th { font-size: .8125rem; color: var(--suave); vertical-align: bottom; }
+.skills th:last-child, .skills td:last-child { text-align: right; }
+.medida { width: 45%; }
+.trilho { display: block; height: .6rem; }
+.barra-skill { display: block; height: 100%; min-width: 2px; background: var(--barra); border-radius: 0 4px 4px 0; }
+.numero { font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#mais-skills { margin: 1rem 0; }
+article { background: var(--painel); border: 1px solid var(--linha); border-radius: .6rem; padding: 1rem; margin-bottom: .75rem; }
+article > p { margin: .35rem 0; max-width: 65ch; }
+#numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; margin: 0 0 1.5rem; }
+#numeros div { background: var(--painel); border: 1px solid var(--linha); border-radius: .6rem; padding: .85rem 1rem; }
+#numeros dt, .detalhe { color: var(--suave); font-size: .875rem; line-height: 1.35; }
+#numeros dd { margin: 0; }
+#numeros .valor { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: .2rem 0; overflow-wrap: break-word; }
+#numeros .em-texto { font-size: 1.15rem; line-height: 1.3; }
+.rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; align-items: start; }
+.rankings h3 { font-size: 1rem; margin-bottom: .5rem; }
+.rankings .numero { text-align: left; }
+.rankings td:last-child, .faixas .skills td:last-child { text-align: left; }
+.grafico { background: var(--painel); border: 1px solid var(--linha); border-radius: .6rem; padding: 1rem; margin: 0 0 1.25rem; }
+.grafico h3 { font-size: 1rem; margin-bottom: .5rem; }
+.grafico select { max-width: 24rem; }
+figure { margin: .5rem 0 0; }
+.legenda { display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin: 0 0 .5rem; font-size: .8125rem; color: var(--suave); }
+.legenda span::before { content: ""; display: inline-block; vertical-align: middle; margin-right: .4rem; }
+.chave-barra::before { width: .7rem; height: .7rem; border-radius: 2px; background: var(--barra); }
+.chave-linha::before { width: 1.1rem; height: 2px; background: var(--tendencia); }
+.colunas { position: relative; display: flex; height: 10rem; border-bottom: 1px solid var(--linha); }
+.coluna { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.coluna:hover { background: var(--fundo); }
+.barra-mes { width: min(70%, 1.75rem); background: var(--barra); border-radius: 4px 4px 0 0; }
+.contagem-mes { font-size: .75rem; line-height: 1.3; font-variant-numeric: tabular-nums; position: relative; z-index: 1; padding: 0 .15rem; background: var(--painel); border-radius: 3px; }
+.colunas svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.colunas polyline { fill: none; stroke: var(--tendencia); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.eixo { display: flex; font-size: .6875rem; line-height: 1.3; color: var(--suave); }
+.eixo span { flex: 1; text-align: center; min-width: 0; }
+.eixo small { display: block; font-size: inherit; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.etiquetas li { border: 1px solid var(--linha); border-radius: 1rem; padding: .1rem .7rem; font-size: .875rem; }
+summary { cursor: pointer; color: var(--destaque); font-weight: 600; padding: .6rem 0; }
+details ul { margin: 0; padding-left: 1.25rem; }
+details li { padding: .25rem 0; }
+
 @media (max-width: 47.99rem) {
-  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  table, tbody, tr, td { display: block; }
-  tr { background: var(--painel); border: 1px solid var(--linha); border-radius: .6rem; padding: .85rem 1rem; margin-bottom: .75rem; }
-  td { padding: .1rem 0; }
+  .vagas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vagas, .vagas tbody, .vagas tr, .vagas td { display: block; }
+  .vagas tr { background: var(--painel); border: 1px solid var(--linha); border-radius: .6rem; padding: .85rem 1rem; margin-bottom: .75rem; }
+  .vagas td { padding: .1rem 0; }
   td[data-rotulo]::before { content: attr(data-rotulo) ": "; color: var(--suave); }
   .cargo { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
   td a { display: inline-block; padding: .6rem 0; font-weight: 600; }
@@ -52,7 +106,8 @@ td { overflow-wrap: break-word; }
   table { background: var(--painel); }
   th, td { text-align: left; vertical-align: top; padding: .65rem .75rem; border-bottom: 1px solid var(--linha); }
   th { font-size: .875rem; color: var(--suave); }
-  .cargo { font-weight: 600; min-width: 14rem; }
+  .vagas .cargo { font-weight: 600; min-width: 14rem; }
   .data, td a { white-space: nowrap; }
 }
 tr.nova { background: var(--nova); }
+.tempo { color: var(--suave); font-size: .8125rem; }
