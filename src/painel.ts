@@ -1,0 +1,52 @@
+import type { Empresa, EstadoEmpresa } from "./tipos.ts";
+
+const HORA = 3_600_000;
+const DIAS_COMO_NOVA = 7;
+
+/** Motivo da falha atual, inclusive quando a coleta travou ou deixou de rodar. */
+function falhaAtual(estado: EstadoEmpresa, agora: number): string | null {
+  if (!estado.ultimaTentativa) return null;
+  const idade = agora - Date.parse(estado.ultimaTentativa);
+  if (estado.emAndamento) {
+    return idade > HORA / 2 ? "A coleta começou, mas não terminou" : estado.erro;
+  }
+  if (estado.erro) return estado.erro;
+  return idade > 36 * HORA ? "A coleta diária não rodou nas últimas 36 horas" : null;
+}
+
+export function montarPainel(
+  itens: { empresa: Pick<Empresa, "id" | "nome">; estado: EstadoEmpresa }[],
+  agora = Date.now(),
+) {
+  const empresas = itens.map(({ empresa, estado }) => ({
+    nome: empresa.nome,
+    ultimoSucesso: estado.ultimoSucesso,
+    falha: falhaAtual(estado, agora),
+  }));
+  const vagas = itens.flatMap(({ empresa, estado }) =>
+    Object.values(estado.vagas).map((v) => ({
+      empresa: empresa.nome,
+      titulo: v.titulo,
+      area: v.area,
+      locais: v.locais,
+      url: v.url,
+      status: v.status,
+      primeiraVez: v.primeiraVez,
+      nova:
+        v.status === "aberta" &&
+        !v.daPrimeiraColeta &&
+        agora - Date.parse(v.primeiraVez) < DIAS_COMO_NOVA * 24 * HORA,
+    })),
+  );
+  vagas.sort(
+    (a, b) =>
+      Number(b.nova) - Number(a.nova) ||
+      b.primeiraVez.localeCompare(a.primeiraVez) ||
+      a.empresa.localeCompare(b.empresa) ||
+      a.titulo.localeCompare(b.titulo),
+  );
+  const tentativas = itens.map((i) => i.estado.ultimaTentativa).filter((d) => d !== null);
+  return { ultimaColeta: tentativas.sort().at(-1) ?? null, empresas, vagas };
+}
+
+export type Painel = ReturnType<typeof montarPainel>;

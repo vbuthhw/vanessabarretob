@@ -1,0 +1,26 @@
+# Radar de vagas de cybersecurity
+
+Site em português que coleta todos os dias vagas de cybersecurity e guarda o histórico no Netlify Blobs.
+
+**Fase 1:** Anthropic (API do Greenhouse) e OpenAI (API do Ashby).
+
+## Como funciona
+
+- `netlify/functions/agendador.mts`: roda às 9h UTC (6h em Brasília) e dispara uma coleta por empresa.
+- `netlify/functions/coletar.mts`: coleta uma empresa em segundo plano (limite de 15 minutos).
+- `netlify/functions/vagas.mts`: entrega os dados para a página em `public/`.
+- `src/filtro.ts`: termos de inclusão e exclusão.
+- `src/historico.ts`: regras de vaga nova e fechada. Uma coleta que falha não fecha vagas.
+- `src/empresas.ts`: lista de empresas.
+
+## Comandos
+
+- `npm run verificar`: confere os tipos e roda os testes (com dados fictícios).
+- `npm run coleta:real`: consulta as APIs de verdade e mostra o resultado, sem gravar.
+
+## Publicar na Netlify
+
+1. Em app.netlify.com, escolha **Add new project** e importe este repositório do GitHub.
+2. Mantenha as configurações sugeridas, que vêm do `netlify.toml`, e publique.
+3. Nas configurações de acesso do projeto, deixe o site público. Com login obrigatório, a coleta automática também é bloqueada.
+4. Em **Functions > agendador**, use **Run now** para fazer a primeira coleta sem esperar até as 6h.

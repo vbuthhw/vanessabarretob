@@ -1,0 +1,23 @@
+{
+  "name": "radar-vagas-cyber",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "tipos": "tsc --noEmit",
+    "verificar": "npm run tipos && npm test",
+    "coleta:real": "tsx scripts/coleta-real.ts"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15",
+    "@netlify/functions": "^7.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}

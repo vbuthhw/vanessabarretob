@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Vagas de cybersecurity coletadas todos os dias nos sites das empresas.">
+  <title>Radar de vagas de cybersecurity</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/estilo.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <h1>Radar de vagas de cybersecurity</h1>
+    <p id="coleta">Carregando…</p>
+  </header>
+  <main>
+    <div id="falhas" class="aviso" role="status" hidden></div>
+    <form id="filtros">
+      <label class="busca">Buscar <input type="search" name="busca" placeholder="Cargo, área ou local"></label>
+      <label>Empresa <select name="empresa"><option value="">Todas</option></select></label>
+      <label>Local <select name="local"><option value="">Todos</option></select></label>
+      <label>Status
+        <select name="status">
+          <option value="aberta">Abertas</option>
+          <option value="nova">Novas</option>
+          <option value="fechada">Fechadas</option>
+          <option value="">Todas</option>
+        </select>
+      </label>
+    </form>
+    <div class="barra">
+      <p id="contagem" aria-live="polite"></p>
+      <button id="csv" type="button" disabled>Exportar CSV</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Empresa</th><th>Cargo</th><th>Área</th><th>Local</th><th>Status</th><th>Vista pela 1ª vez</th><th>Link</th></tr>
+      </thead>
+      <tbody id="linhas"></tbody>
+    </table>
+    <p id="vazio" hidden></p>
+  </main>
+  <footer>
+    <p>Projeto pessoal, sem vínculo com as empresas. “Vista pela 1ª vez” é o dia em que o robô encontrou a vaga, não o dia em que ela foi publicada. Confirme os dados no site da empresa.</p>
+  </footer>
+</body>
+</html>

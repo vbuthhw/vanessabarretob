@@ -1,0 +1,110 @@
+// Robô completo com um servidor local de Netlify Blobs e APIs simuladas (dados fictícios).
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { BlobsServer } from "@netlify/blobs/server";
+import type { Context } from "@netlify/functions";
+import agendador from "../netlify/functions/agendador.mts";
+import coletar from "../netlify/functions/coletar.mts";
+import vagas from "../netlify/functions/vagas.mts";
+import type { Painel } from "../src/painel.ts";
+
+const site = "https://site.invalid";
+const fetchReal = globalThis.fetch;
+let servidor: BlobsServer;
+let pasta: string;
+let greenhouse: () => Response;
+let ashby: () => Response;
+let bloquearInicio = false;
+
+before(async () => {
+  pasta = await mkdtemp(join(tmpdir(), "blobs-"));
+  servidor = new BlobsServer({ directory: pasta, token: "teste" });
+  const { port } = await servidor.start();
+  const url = `http://localhost:${port}`;
+  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(
+    JSON.stringify({ edgeURL: url, uncachedEdgeURL: url, siteID: "teste", token: "teste" }),
+  ).toString("base64");
+
+  globalThis.fetch = async (entrada, opcoes) => {
+    const destino = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+    if (destino.hostname === "localhost") return fetchReal(entrada, opcoes);
+    if (destino.hostname === "boards-api.greenhouse.io") return greenhouse();
+    if (destino.hostname === "api.ashbyhq.com") return ashby();
+    if (destino.origin === site) {
+      if (bloquearInicio) return new Response(null, { status: 401 });
+      const empresa = destino.pathname.split("/").at(-1)!;
+      await coletar(new Request(destino, opcoes), { params: { empresa } } as unknown as Context);
+      return new Response(null, { status: 202 });
+    }
+    throw new Error(`Acesso inesperado: ${destino}`);
+  };
+});
+
+after(async () => {
+  globalThis.fetch = fetchReal;
+  await servidor.stop();
+  await rm(pasta, { recursive: true, force: true });
+});
+
+const rodar = () => agendador(new Request(site), { site: { url: site } } as unknown as Context);
+const painel = async () => (await (await vagas()).json()) as Painel;
+const vagaG = (id: number, title: string) => ({
+  id, title, absolute_url: `https://exemplo.invalid/g/${id}`,
+  location: { name: "Cidade A | Cidade B" }, departments: [{ name: "Security" }],
+});
+const respostaG = (jobs: unknown[], total = jobs.length) => () => Response.json({ jobs, meta: { total } });
+
+test("coleta, histórico, falhas e painel funcionam juntos", async () => {
+  assert.equal((await painel()).ultimaColeta, null);
+
+  greenhouse = respostaG([vagaG(1, "Engineer 1"), vagaG(2, "Engineer 2")]);
+  ashby = () => Response.json({ jobs: [
+    { id: "x", title: "Detection Engineer", department: "Eng", team: "Eng", location: "Cidade C",
+      secondaryLocations: [{ location: "Cidade D" }], isListed: true, jobUrl: "https://exemplo.invalid/a/x" },
+    { id: "y", title: "SOC Analyst", isListed: false, jobUrl: "https://exemplo.invalid/a/y" },
+    { id: "z", title: "Designer", isListed: true, jobUrl: "https://exemplo.invalid/a/z" },
+  ] });
+  await rodar();
+  let p = await painel();
+  assert.equal(p.vagas.length, 3);
+  assert.ok(p.empresas.every((e) => e.falha === null));
+  assert.ok(p.vagas.every((v) => !v.nova));
+  assert.deepEqual(p.vagas.find((v) => v.empresa === "OpenAI")?.locais, ["Cidade C", "Cidade D"]);
+  assert.deepEqual(p.vagas.find((v) => v.empresa === "Anthropic")?.locais, ["Cidade A", "Cidade B"]);
+
+  // Uma empresa muda; a outra falha e mantém as vagas abertas.
+  greenhouse = respostaG([vagaG(2, "Engineer 2"), vagaG(3, "Engineer 3")]);
+  ashby = () => new Response("não encontrado", { status: 404 });
+  await rodar();
+  p = await painel();
+  const status = (url: string) => p.vagas.find((v) => v.url.endsWith(url))?.status;
+  assert.equal(status("/g/1"), "fechada");
+  assert.equal(p.vagas.find((v) => v.url.endsWith("/g/3"))?.nova, true);
+  assert.equal(status("/a/x"), "aberta");
+  assert.match(p.empresas.find((e) => e.nome === "OpenAI")?.falha ?? "", /404/);
+
+  // Resposta incompleta também é falha.
+  greenhouse = respostaG([vagaG(2, "Engineer 2")], 500);
+  await rodar();
+  p = await painel();
+  assert.equal(status("/g/3"), "aberta");
+  assert.match(p.empresas.find((e) => e.nome === "Anthropic")?.falha ?? "", /incompleta/);
+
+  // O site recusou o início (por exemplo, com login obrigatório na Netlify).
+  bloquearInicio = true;
+  await rodar();
+  p = await painel();
+  assert.ok(p.empresas.every((e) => /iniciar a coleta: HTTP 401/.test(e.falha ?? "")));
+  assert.equal(status("/g/3"), "aberta");
+});
+
+test("coleta sem a senha do agendador é recusada", async () => {
+  greenhouse = () => assert.fail("não deveria consultar a API");
+  const pedido = new Request(`${site}/api/coletar/anthropic`, {
+    method: "POST", headers: { "x-senha-coleta": "errada" },
+  });
+  await coletar(pedido, { params: { empresa: "anthropic" } } as unknown as Context);
+});
