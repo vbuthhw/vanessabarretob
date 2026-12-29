@@ -34,6 +34,7 @@ export function montarPainel(
     nome: empresa.nome,
     ultimoSucesso: estado.ultimoSucesso,
     falha: falhaAtual(estado, agora),
+    avisoLinks: estado.avisoLinks ?? null,
     analisada: estado.versaoAnalise === VERSAO_ANALISE,
   }));
   const vagas = itens.flatMap(({ empresa, estado }) =>
@@ -47,6 +48,7 @@ export function montarPainel(
       primeiraVez: v.primeiraVez,
       publicadaEm: v.publicadaEm ?? null,
       fechadaEm: v.fechadaEm,
+      linkInvalido: v.linkInvalido ?? false,
       diasAberta: diasAberta(v, agora),
       // Análise de uma versão anterior das regras: espera a releitura.
       analise: v.analise?.carreira ? v.analise : null,

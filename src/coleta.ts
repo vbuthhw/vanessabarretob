@@ -1,5 +1,7 @@
 import type { Empresa } from "./tipos.ts";
 import { gravarEstado, lerEstado } from "./armazenamento.ts";
+import { ehVagaDeCyber } from "./filtro.ts";
+import { conferirLinks } from "./links.ts";
 import { aplicarColeta, registrarFalha } from "./historico.ts";
 
 const mensagemDe = (erro: unknown) => (erro instanceof Error ? erro.message : String(erro));
@@ -11,7 +13,10 @@ export async function coletarEmpresa(empresa: Empresa): Promise<void> {
 
   let novo;
   try {
-    novo = aplicarColeta(estado, await empresa.coletar(), agora);
+    const coletadas = await empresa.coletar();
+    // Os links são abertos antes de gravar: o site nunca mostra como aberta uma vaga sem link.
+    const links = await conferirLinks(coletadas.filter(ehVagaDeCyber));
+    novo = aplicarColeta(estado, coletadas, agora, links);
   } catch (erro) {
     novo = registrarFalha(estado, mensagemDe(erro), agora);
   }

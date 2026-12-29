@@ -18,6 +18,7 @@ let pasta: string;
 let greenhouse: () => Response;
 let ashby: () => Response;
 let bloquearInicio = false;
+let paginaDaVaga = (_url: URL) => new Response("ok");
 
 before(async () => {
   pasta = await mkdtemp(join(tmpdir(), "blobs-"));
@@ -33,6 +34,7 @@ before(async () => {
     if (destino.hostname === "localhost") return fetchReal(entrada, opcoes);
     if (destino.hostname === "boards-api.greenhouse.io") return greenhouse();
     if (destino.hostname === "api.ashbyhq.com") return ashby();
+    if (destino.hostname === "exemplo.invalid") return paginaDaVaga(destino);
     if (destino.origin === site) {
       if (bloquearInicio) return new Response(null, { status: 401 });
       const empresa = destino.pathname.split("/").at(-1)!;
@@ -96,6 +98,20 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   assert.equal(p.vagas.find((v) => v.url.endsWith("/g/3"))?.nova, true);
   assert.equal(status("/a/x"), "aberta");
   assert.match(p.empresas.find((e) => e.nome === "OpenAI")?.falha ?? "", /404/);
+
+  // Link fora do ar: vai para fechadas, mesmo ainda constando na lista da empresa.
+  paginaDaVaga = (url) => new Response("", { status: url.pathname === "/g/3" ? 404 : 200 });
+  await rodar();
+  p = await painel();
+  assert.equal(status("/g/3"), "fechada");
+  assert.equal(status("/g/2"), "aberta");
+  // Bloqueio (403) não prova nada: não fecha, mas avisa. E um link que volta reabre a vaga.
+  paginaDaVaga = () => new Response("", { status: 403 });
+  await rodar();
+  p = await painel();
+  assert.equal(status("/g/3"), "aberta");
+  assert.match(p.empresas[0]?.avisoLinks ?? "", /2 de 2 links não puderam/);
+  paginaDaVaga = () => new Response("ok");
 
   // Resposta incompleta também é falha.
   greenhouse = respostaG([vagaG(2, "Engineer 2")], 500);

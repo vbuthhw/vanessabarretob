@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { analisar, cargoDe, carreiraDe, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
 import { ehVagaDeCyber } from "../src/filtro.ts";
 import { aplicarColeta, estadoVazio, registrarFalha } from "../src/historico.ts";
+import { conferirLinks } from "../src/links.ts";
 import { montarPainel } from "../src/painel.ts";
 import type { VagaColetada } from "../src/tipos.ts";
 
@@ -123,4 +124,25 @@ test("separa carreira tradicional de possível nova carreira e explica", () => {
   assert.match(tradicional.motivo, /“prompt injection”/);
   assert.equal(carreiraDe("Security Specialist", "LLM security").tipo, "nova");
   assert.equal(carreiraDe("Security Specialist", "").tipo, "indefinida");
+});
+
+test("confere links: redirecionamento sem o código da vaga e proteção contra erro em massa", async () => {
+  const original = globalThis.fetch;
+  const redireciona = (destino: string) =>
+    Object.defineProperties(new Response("ok"), { redirected: { value: true }, url: { value: destino } });
+  try {
+    globalThis.fetch = async (url) =>
+      String(url).endsWith("/111") ? redireciona("https://exemplo.invalid/vagas?error=true")
+        : String(url).endsWith("/222") ? redireciona("https://exemplo.invalid/vagas")
+        : String(url).endsWith("/333") ? redireciona("https://exemplo.invalid/carreiras?vaga=333")
+        : new Response("ok");
+    const r = await conferirLinks(["111", "222", "333", "444"].map((id) => vaga(id)), 0);
+    assert.deepEqual([...r.invalidos].sort(), ["111", "222"]);
+    globalThis.fetch = async () => new Response("", { status: 404 });
+    const massa = await conferirLinks(varias(10), 0);
+    assert.equal(massa.invalidos.size, 0);
+    assert.match(massa.aviso ?? "", /10 de 10/);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

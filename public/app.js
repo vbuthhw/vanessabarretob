@@ -59,7 +59,7 @@ function seloDaCarreira({ tipo, motivo }) {
 function tempoNoAr(v) {
   const dias = v.diasAberta === null ? "" : v.diasAberta === 1 ? "1 dia" : `${v.diasAberta} dias`;
   if (v.status === "aberta") return v.diasAberta === 0 ? "desde hoje" : dias && `há ${dias}`;
-  return `em ${data(v.fechadaEm)}${dias && `, após ${dias}`}`;
+  return `em ${data(v.fechadaEm)}${dias && `, após ${dias}`}${v.linkInvalido ? " (link fora do ar)" : ""}`;
 }
 
 function linha(v) {
@@ -454,14 +454,21 @@ function mostrarColeta() {
     ? `Última coleta: ${dataHora(painel.ultimaColeta)} (horário de Brasília)`
     : "Primeira coleta em andamento…";
   const falhas = painel.empresas.filter((e) => e.falha);
-  $("falhas").hidden = falhas.length === 0;
+  const avisos = painel.empresas.filter((e) => !e.falha && e.avisoLinks);
+  $("falhas").hidden = falhas.length + avisos.length === 0;
+  $("falhas").replaceChildren();
+  if (avisos.length) {
+    const lista = elemento("ul");
+    lista.append(...avisos.map((e) => elemento("li", `${e.nome}: ${e.avisoLinks}`)));
+    $("falhas").append(elemento("p", "Conferência dos links:"), lista);
+  }
   if (!falhas.length) return;
   const lista = elemento("ul");
   for (const e of falhas) {
     const desde = e.ultimoSucesso ? `dados de ${dataHora(e.ultimoSucesso)}` : "ainda sem dados";
     lista.append(elemento("li", `${e.nome}: ${e.falha} (${desde})`));
   }
-  $("falhas").replaceChildren(elemento("p", "Empresas que falharam na última coleta:"), lista);
+  $("falhas").prepend(elemento("p", "Empresas que falharam na última coleta:"), lista);
 }
 
 function exportar() {

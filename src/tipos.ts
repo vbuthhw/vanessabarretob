@@ -30,6 +30,8 @@ export interface Vaga extends Omit<VagaColetada, "descricao" | "publicadaEm"> {
   /** Data em que o robô viu a vaga pela primeira vez. */
   primeiraVez: string;
   fechadaEm: string | null;
+  /** Ainda consta na lista da empresa, mas o link não abre mais. */
+  linkInvalido?: boolean;
   /** Já estava aberta na primeira coleta da empresa: não é "nova". */
   daPrimeiraColeta: boolean;
 }
@@ -40,6 +42,8 @@ export interface EstadoEmpresa {
   /** Coleta iniciada e ainda sem resultado gravado. */
   emAndamento: boolean;
   erro: string | null;
+  /** Problema na conferência dos links da última coleta aceita. */
+  avisoLinks?: string | null;
   /** Total de vagas (de todas as áreas) na última coleta aceita. */
   totalNoSite: number;
   /** Coletas seguidas rejeitadas por queda brusca no total. */

@@ -10,6 +10,7 @@ Site em português que coleta todos os dias vagas de cybersecurity e guarda o hi
 - `netlify/functions/coletar.mts`: coleta uma empresa em segundo plano (limite de 15 minutos).
 - `netlify/functions/vagas.mts`: entrega os dados para a página em `public/`.
 - `src/filtro.ts`: termos de inclusão e exclusão.
+- `src/links.ts`: abre o link de cada vaga antes de gravar; link inválido fecha a vaga.
 - `src/historico.ts`: regras de vaga nova e fechada. Uma coleta que falha não fecha vagas.
 - `src/analise.ts`: lista de skills, grupos de cargos e regras do resumo. Ao mudar, aumente `VERSAO_ANALISE`.
 - `src/empresas.ts`: lista de empresas.

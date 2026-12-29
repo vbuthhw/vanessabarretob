@@ -1,5 +1,6 @@
 import type { EstadoEmpresa, Vaga, VagaColetada } from "./tipos.ts";
 import { analisar, semTextoInstitucional, VERSAO_ANALISE } from "./analise.ts";
+import type { ConferenciaDeLinks } from "./links.ts";
 import { ehVagaDeCyber } from "./filtro.ts";
 
 const QUEDA_SUSPEITA = 0.4; // restaram menos de 40% das vagas
@@ -25,6 +26,7 @@ export function aplicarColeta(
   estado: EstadoEmpresa,
   coletadas: VagaColetada[],
   agora: string,
+  links: ConferenciaDeLinks = { invalidos: new Set(), aviso: null },
 ): EstadoEmpresa {
   if (coletadas.length === 0) {
     return registrarFalha(estado, "O site devolveu uma lista vazia de vagas", agora);
@@ -54,11 +56,13 @@ export function aplicarColeta(
   for (const [i, { descricao: _, ...vaga }] of coletadas.entries()) {
     if (!ehVagaDeCyber(vaga)) continue;
     const antiga = estado.vagas[vaga.id];
+    const linkInvalido = links.invalidos.has(vaga.id);
     vagas[vaga.id] = {
       ...vaga,
       analise: analisar(vaga.titulo, textos[i] ?? ""),
-      status: "aberta",
-      fechadaEm: null,
+      status: linkInvalido ? "fechada" : "aberta",
+      fechadaEm: linkInvalido ? (antiga?.fechadaEm ?? agora) : null,
+      linkInvalido,
       primeiraVez: antiga?.primeiraVez ?? agora,
       daPrimeiraColeta: antiga?.daPrimeiraColeta ?? primeiraColeta,
     };
@@ -71,6 +75,7 @@ export function aplicarColeta(
     erro: null,
     totalNoSite: coletadas.length,
     quedasSeguidas: 0,
+    avisoLinks: links.aviso,
     versaoAnalise: VERSAO_ANALISE,
     vagas,
   };
