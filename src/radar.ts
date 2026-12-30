@@ -22,7 +22,18 @@ export interface VagaRadar {
   /** Trecho curto do anúncio (ou o título) que motivou a classificação. */
   evidencia: string | null;
   skills: string[];
+  /** O que a pessoa faz, em português. */
+  atividades: string[];
+  /** Maior tempo de experiência pedido, em anos. */
+  anos: number | null;
+  /** Trechos originais das responsabilidades que mais diferenciam a vaga. */
+  faz: string[];
+  /** Trechos originais dos requisitos. */
+  pede: string[];
 }
+
+/** Antes de ler as responsabilidades e os requisitos. */
+export type VagaClassificada = Omit<VagaRadar, "atividades" | "anos" | "faz" | "pede">;
 
 export interface VagaFechada {
   titulo: string;
@@ -186,7 +197,7 @@ function trecho(texto: string, posicao: number): string {
   );
 }
 
-export function classificar(vaga: VagaColetada, texto: string): VagaRadar {
+export function classificar(vaga: VagaColetada, texto: string): VagaClassificada {
   const achada = familiaDe(vaga);
   const familia = achada?.[0] ?? null;
   const emergente =

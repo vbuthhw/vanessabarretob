@@ -2,8 +2,11 @@ import type { Config } from "@netlify/functions";
 import { VERSAO_ANALISE } from "../../src/analise.ts";
 import { lerRadar } from "../../src/armazenamento.ts";
 import { EMPRESAS } from "../../src/empresas.ts";
+import { ATIVIDADES_DO_RADAR } from "../../src/perfil.ts";
 import { ONET } from "../../src/radar.ts";
 
+/** Campo de trabalho de cada atividade. */
+const CAMPOS = Object.fromEntries(ATIVIDADES_DO_RADAR.map(([nome, campo]) => [nome, campo]));
 const SEMANAS_NO_PAINEL = 13;
 
 export default async () => {
@@ -26,7 +29,7 @@ export default async () => {
       : [],
   );
   const completo = empresas.length === EMPRESAS.length;
-  return Response.json({ empresas, completo, onet: ONET }, {
+  return Response.json({ empresas, completo, onet: ONET, campos: CAMPOS }, {
     headers: {
       "cache-control": "public, max-age=0, must-revalidate",
       "netlify-cdn-cache-control": completo ? "public, max-age=300" : "no-store",

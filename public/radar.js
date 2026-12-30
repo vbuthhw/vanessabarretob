@@ -87,15 +87,56 @@ function agruparCargos(vagas) {
     if (!grupos.has(chave)) grupos.set(chave, []);
     grupos.get(chave).push(v);
   }
-  return [...grupos].map(([chave, lista]) => ({
+  const cargos = [...grupos].map(([chave, lista]) => ({
     chave,
     nome: contar(lista, (v) => [v.cargo])[0][0],
     vagas: lista,
-    ...escopoDoCargo(lista),
+    ...escopoDoCargo(lista, vagas),
   })).sort((a, b) => b.vagas.length - a.vagas.length || a.nome.localeCompare(b.nome));
+  marcarParecidos(cargos);
+  return cargos;
 }
 
-function escopoDoCargo(lista) {
+const MINIMO_PARA_COMPARAR = 5;
+const DIFERENCA_RELEVANTE = 20; // pontos percentuais
+
+const juntar = (itens) => new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(itens);
+const percentuais = (lista, nomesDe) =>
+  new Map(contar(lista, nomesDe).map(([nome, n]) => [nome, porcento(n, lista.length)]));
+
+/** O que aparece mais e menos no cargo do que nas vagas tradicionais parecidas. */
+function diferencas(lista, referencia, nomesDe) {
+  const aqui = percentuais(lista, nomesDe);
+  const la = percentuais(referencia, nomesDe);
+  return [...new Set([...aqui.keys(), ...la.keys()])]
+    .map((nome) => ({ nome, aqui: aqui.get(nome) ?? 0, la: la.get(nome) ?? 0 }))
+    .filter((d) => Math.abs(d.aqui - d.la) >= DIFERENCA_RELEVANTE)
+    .sort((a, b) => Math.abs(b.aqui - b.la) - Math.abs(a.aqui - a.la));
+}
+
+function medianaDosAnos(lista) {
+  const anos = lista.map((v) => v.anos).filter((a) => a !== null).sort((a, b) => a - b);
+  return anos.length ? { anos: anos[anos.length >> 1], vagas: anos.length } : null;
+}
+
+/** Até n trechos diferentes, um por vaga enquanto der. */
+function trechos(lista, campo, n) {
+  const vistos = new Set();
+  const saida = [];
+  for (let i = 0; i < 3; i++) {
+    for (const v of lista) {
+      const texto = v[campo][i];
+      const chave = texto && chaveDoCargo(texto).slice(0, 60);
+      if (!texto || vistos.has(chave)) continue;
+      vistos.add(chave);
+      saida.push({ texto, vaga: v });
+      if (saida.length === n) return saida;
+    }
+  }
+  return saida;
+}
+
+function escopoDoCargo(lista, todas) {
   const total = lista.length;
   const empresas = new Set(lista.map((v) => v.empresa)).size;
   const familia = contar(lista.filter((v) => v.familia), (v) => [v.familia])[0]?.[0];
@@ -103,44 +144,187 @@ function escopoDoCargo(lista) {
   const comNovidade = lista.filter((v) => v.tipo === "New Demand" || v.tipo === "Emerging");
   const emergentes = lista.filter((v) => v.tipo === "Emerging");
   const parte = porcento(comNovidade.length, total);
-  const temas = contar(comNovidade, (v) => v.temas).slice(0, 3)
-    .map(([t, n]) => `${t} (${plural(n, "vaga", "vagas")})`).join(", ");
-  const prova = comNovidade.find((v) => v.tipo === "New Demand" && v.evidencia);
-  const parecido = onet
-    ? ` O cargo tradicional mais próximo é ${dados.onet[onet]}, no O*NET.`
-    : " As regras não acharam um cargo tradicional equivalente.";
+  const temas = contar(comNovidade, (v) => v.temas).slice(0, 3);
+  const comum = { familia, onet, empresas, temas };
 
   const motivoNova = lista.find((v) => v.motivoNova)?.motivoNova;
   const cyberNova = familia === "Cybersecurity" && emergentes.length >= total / 2;
   if (motivoNova || cyberNova) {
-    const razao = motivoNova
-      ? `Pelo nome, ${motivoNova}.`
-      : `${emergentes.length} de ${plural(total, "vaga", "vagas")} tratam de segurança de IA, tema que não faz parte das funções clássicas de cyber.`;
-    const media = total >= 3 && empresas >= 2;
+    const tradicionais = (filtro) =>
+      todas.filter((v) => !v.motivoNova && v.tipo !== "Emerging" && filtro(v));
+    let referencia = onet ? tradicionais((v) => v.onet === onet) : [];
+    let nomeDaReferencia = onet && dados.onet[onet];
+    if (referencia.length < MINIMO_PARA_COMPARAR && familia) {
+      referencia = tradicionais((v) => v.familia === familia);
+      nomeDaReferencia = familia;
+    }
+    const comparavel = referencia.length >= MINIMO_PARA_COMPARAR;
+    const camposDe = (vagas) => contar(vagas, (v) => new Set(v.atividades.map((a) => dados.campos[a])))
+      .filter(([, n]) => porcento(n, vagas.length) >= 40).map(([c]) => c);
+    const deLa = comparavel ? camposDe(referencia) : [];
     return {
+      ...comum,
       escopo: "nova",
-      motivo: razao + parecido + (temas ? ` As vagas também citam ${temas}.` : ""),
-      confianca: `Confiança ${media ? "média" : "baixa"}: ${plural(total, "vaga", "vagas")} em ${plural(empresas, "empresa", "empresas")}. É um indício, não uma confirmação.`,
-      prova,
+      porQueNome: motivoNova
+        ? `Pelo nome do cargo, ${motivoNova}.`
+        : `${emergentes.length} de ${plural(total, "vaga", "vagas")} tratam de segurança de IA, fora das funções clássicas de cyber.`,
+      camposNovos: comparavel ? camposDe(lista).filter((c) => !deLa.includes(c)) : [],
+      referencia: comparavel ? { nome: nomeDaReferencia, vagas: referencia.length } : null,
+      atividadesDiferentes: comparavel ? diferencas(lista, referencia, (v) => v.atividades) : [],
+      skillsDiferentes: comparavel ? diferencas(lista, referencia, (v) => v.skills) : [],
     };
   }
   if (parte >= PARTE_PARA_NOVO_ESCOPO) {
+    const sem = lista.filter((v) => !comNovidade.includes(v));
     return {
+      ...comum,
       escopo: "escopo",
-      motivo: `O cargo já existia, mas ${comNovidade.length} de ${plural(total, "vaga", "vagas")} (${parte}%) trazem temas novos` + (temas ? `: ${temas}.` : " no título."),
-      confianca: total < 3 ? "Confiança baixa: são poucas vagas." : null,
-      prova,
+      motivo: `O cargo já existia, mas ${comNovidade.length} de ${plural(total, "vaga", "vagas")} (${parte}%) trazem temas novos` +
+        (temas.length ? `: ${temas.map(([t, n]) => `${t} (${n})`).join(", ")}.` : " no título."),
+      comNovidade,
+      // Dentro do mesmo cargo: o que muda nas vagas com temas novos.
+      atividadesDiferentes: sem.length >= 3 && comNovidade.length >= 3
+        ? diferencas(comNovidade, sem, (v) => v.atividades).filter((d) => d.aqui > d.la) : [],
     };
   }
   if (!familia) {
-    return { escopo: "sem", motivo: "As regras não reconhecem este nome de cargo, então não dá para dizer se é tradicional ou novo.", confianca: null };
+    return { ...comum, escopo: "sem", motivo: "As regras não reconhecem este nome de cargo, então não dá para dizer se é tradicional ou novo." };
   }
   return {
+    ...comum,
     escopo: "tradicional",
     motivo: `Cargo conhecido, da família ${familia}` + (onet ? ` (O*NET: ${dados.onet[onet]})` : "") +
       (comNovidade.length ? `. Só ${comNovidade.length} de ${plural(total, "vaga traz", "vagas trazem")} temas novos.` : ", sem temas novos relevantes nas vagas."),
-    confianca: null,
   };
+}
+
+/** Cargos novos com quase o mesmo perfil podem ser o mesmo trabalho com outro nome. */
+function marcarParecidos(cargos) {
+  const novos = cargos.filter((c) => c.escopo === "nova");
+  const perfis = novos.map((c) => percentuais(c.vagas, (v) => [...v.atividades, ...v.skills]));
+  const tamanho = (p) => Math.sqrt([...p.values()].reduce((s, n) => s + n * n, 0));
+  novos.forEach((c, i) => {
+    c.parecidos = novos.filter((outro, j) => {
+      if (i === j || perfis[i].size < 5 || perfis[j].size < 5) return false;
+      const produto = [...perfis[i]].reduce((s, [k, n]) => s + n * (perfis[j].get(k) ?? 0), 0);
+      return produto / (tamanho(perfis[i]) * tamanho(perfis[j])) >= 0.85;
+    }).map((outro) => outro.nome).slice(0, 3);
+  });
+}
+
+function blocoDeTrechos(titulo, itens) {
+  if (!itens.length) return [];
+  const ul = el("ul", "", "trechos");
+  ul.lang = "en";
+  ul.append(...itens.map(({ texto, vaga }) => {
+    const li = el("li", `“${texto}” `);
+    const fonte = link(vaga.empresa, vaga.url);
+    fonte.title = vaga.titulo;
+    li.append(fonte);
+    return li;
+  }));
+  return [el("p", titulo, "rotulo-skills"), ul];
+}
+
+const lista3 = (ds, texto) => juntar(ds.slice(0, 3).map(texto));
+
+function resumoDoTrabalho(c) {
+  const atividades = contar(c.vagas, (v) => v.atividades).slice(0, 4);
+  if (!atividades.length) return [];
+  const partes = atividades.map(([a, n]) => (c.vagas.length > 1 ? `${a} (${porcento(n, c.vagas.length)}%)` : a));
+  const p = el("p");
+  p.append(el("strong", "O que a pessoa faz: "), `${juntar(partes)}.`);
+  return [p];
+}
+
+function analiseDeNovaCarreira(c) {
+  const total = c.vagas.length;
+  const mais = c.atividadesDiferentes.filter((d) => d.aqui > d.la);
+  const menos = c.atividadesDiferentes.filter((d) => d.aqui < d.la);
+  const skillsMais = c.skillsDiferentes.filter((d) => d.aqui > d.la);
+  const saida = [...resumoDoTrabalho(c), ...blocoDeTrechos("Nas palavras das vagas", trechos(c.vagas, "faz", 3))];
+
+  const muda = el("p");
+  muda.append(el("strong", "O que muda em relação ao tradicional: "));
+  saida.push(muda);
+  const linhas = [
+    ...mais.slice(0, 3).map((d) => ["▲", d]),
+    ...skillsMais.filter((s) => !mais.slice(0, 3).some((m) => m.nome === s.nome)).slice(0, 2).map((d) => ["▲", { ...d, nome: `Skill: ${d.nome}` }]),
+    ...menos.slice(0, 2).map((d) => ["▼", d]),
+  ];
+  if (!c.referencia) {
+    muda.append("não há vagas tradicionais parecidas em número suficiente para comparar.");
+  } else if (!linhas.length) {
+    muda.append(`quase nada. O trabalho descrito é praticamente o mesmo das ${c.referencia.vagas} vagas de ${c.referencia.nome}.`);
+  } else {
+    muda.append(`em comparação com ${c.referencia.vagas} vagas de ${c.referencia.nome}.`);
+    const tabela = el("table", "", "comparacao");
+    const cabeca = el("tr");
+    cabeca.append(el("th", "Em % das vagas"), el("th", "Este cargo"), el("th", "Tradicional"));
+    tabela.append(cabeca, ...linhas.map(([seta, d]) => {
+      const tr = el("tr");
+      tr.append(el("td", `${seta} ${d.nome}`), el("td", `${d.aqui}%`, "numero"), el("td", `${d.la}%`, "numero"));
+      return tr;
+    }));
+    saida.push(tabela);
+  }
+
+  const anos = medianaDosAnos(c.vagas);
+  const pedem = trechos(c.vagas, "pede", 2);
+  if (anos) {
+    const p = el("p");
+    p.append(el("strong", "Experiência pedida: "), `${plural(anos.anos, "ano", "anos")} (mediana de ${plural(anos.vagas, "vaga que informa", "vagas que informam")}).`);
+    saida.push(p);
+  }
+  saida.push(...blocoDeTrechos("O que exigem", pedem));
+
+  const favor = [c.porQueNome];
+  if (c.camposNovos.length) favor.push(`Reúne trabalho de campos pouco comuns no cargo tradicional: ${juntar(c.camposNovos.slice(0, 3))}.`);
+  if (mais.length + skillsMais.length >= 2) favor.push("O conteúdo das vagas é diferente do cargo tradicional mais próximo.");
+  if (c.temas.some(([, n]) => n >= total / 2)) favor.push(`Ao menos metade das vagas pede ${c.temas[0][0]}.`);
+  if (c.empresas >= 2) favor.push(`Mais de uma empresa contrata com este nome (${c.empresas}).`);
+  const contra = [];
+  if (total < 3) contra.push(`Há só ${plural(total, "vaga", "vagas")}: pode ser uma necessidade pontual.`);
+  if (c.empresas < 2) contra.push(`Só ${c.vagas[0].empresa} usa este nome; pode ser nomenclatura interna.`);
+  if (c.referencia && mais.length + skillsMais.length < 2) contra.push(`O conteúdo é muito próximo de ${c.referencia.nome}: pode ser um cargo conhecido com nome novo.`);
+  if (c.parecidos.length) contra.push(`O perfil é muito parecido com ${juntar(c.parecidos)}: podem ser nomes diferentes para o mesmo trabalho.`);
+  if (!contra.length) contra.push("As empresas monitoradas são de IA; falta ver se outros setores também contratam.");
+  const ul = (itens) => {
+    const u = el("ul");
+    u.append(...itens.map((t) => el("li", t)));
+    return u;
+  };
+  saida.push(
+    el("p", "A favor de ser nova carreira", "rotulo-skills"), ul(favor),
+    el("p", "Contra", "rotulo-skills"), ul(contra),
+    el("p", `Confiança ${favor.length >= 4 && total >= 3 ? "média" : "baixa"}: ${plural(favor.length, "sinal", "sinais")} de 5 a favor. É um indício, não uma confirmação.`, "nota"),
+  );
+  return saida;
+}
+
+function analiseDeNovoEscopo(c) {
+  const saida = [el("p", c.motivo, "motivo")];
+  if (c.atividadesDiferentes.length) {
+    const p = el("p");
+    p.append(
+      el("strong", "O que muda no trabalho: "),
+      `nas vagas com temas novos aparece mais ${lista3(c.atividadesDiferentes, (d) => `${d.nome} (${d.aqui}%, contra ${d.la}% nas demais)`)}.`,
+    );
+    saida.push(p);
+  }
+  const provas = c.comNovidade.filter((v) => v.evidencia && v.tipo === "New Demand");
+  const vistos = new Set();
+  const unicas = provas.filter((v) => !vistos.has(v.evidencia) && vistos.add(v.evidencia)).slice(0, 2);
+  saida.push(...resumoDoTrabalho(c));
+  saida.push(...blocoDeTrechos("Onde o tema novo aparece", unicas.map((v) => ({ texto: v.evidencia, vaga: v }))));
+  if (c.vagas.length < 3) saida.push(el("p", "Confiança baixa: são poucas vagas.", "nota"));
+  return saida;
+}
+
+function analiseDoCargo(c) {
+  if (c.escopo === "nova") return analiseDeNovaCarreira(c);
+  if (c.escopo === "escopo") return analiseDeNovoEscopo(c);
+  return [el("p", c.motivo, "motivo"), ...resumoDoTrabalho(c)];
 }
 
 function mostrarTotal(vagas, cargos) {
@@ -156,8 +340,7 @@ function cartaoDeCargo(c, posicao) {
   topo.append(el("h4", `${posicao}. ${c.nome}`), el("strong", plural(c.vagas.length, "vaga", "vagas")));
   const selo = el("p");
   selo.append(el("span", ESCOPOS[c.escopo], `selo escopo-${c.escopo}`));
-  cartao.append(topo, selo, el("p", c.motivo, "motivo"));
-  if (c.confianca) cartao.append(el("p", c.confianca, "nota"));
+  cartao.append(topo, selo, ...analiseDoCargo(c));
 
   const skills = contar(c.vagas, (v) => v.skills).slice(0, SKILLS_POR_CARGO);
   if (skills.length) {
@@ -178,13 +361,6 @@ function cartaoDeCargo(c, posicao) {
   mais.append(el("summary", "Ver vagas e histórico do cargo"));
   mais.addEventListener("toggle", () => {
     if (!mais.open || mais.childElementCount > 1) return;
-    if (c.prova) {
-      const citacao = el("blockquote", `“${c.prova.evidencia}”`);
-      citacao.lang = "en";
-      const fonte = el("p", "Trecho de: ", "nota");
-      fonte.append(link(`${c.prova.titulo} (${c.prova.empresa})`, c.prova.url));
-      mais.append(citacao, fonte);
-    }
     const ul = el("ul");
     ul.append(...c.vagas.map((v) => {
       const li = el("li");

@@ -2,7 +2,7 @@ import type { Analise } from "./tipos.ts";
 import { normalizar } from "./filtro.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 5;
+export const VERSAO_ANALISE = 6;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.
@@ -187,7 +187,7 @@ export function carreiraDe(titulo: string, descricao: string): Analise["carreira
 }
 
 /** Tempo de experiência pedido: o maior mínimo citado no texto (ex.: "5+ years"). */
-function anosDeExperiencia(texto: string): number | null {
+export function anosDeExperiencia(texto: string): number | null {
   const citacoes = texto.matchAll(
     /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b(?=[^.\n]{0,120}\bexperience\b)/gi,
   );

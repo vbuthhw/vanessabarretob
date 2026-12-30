@@ -2,12 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { nomeDoCargo } from "../src/cargos.ts";
-import { atualizarRadar, classificar, ONET, semanaDe } from "../src/radar.ts";
+import { atualizarRadar, classificar, ONET, semanaDe, type VagaRadar } from "../src/radar.ts";
 
 const vaga = (titulo: string) => ({
   id: "1", titulo, area: "", locais: [], url: "https://exemplo.invalid/1", publicadaEm: null, descricao: "",
 });
-const c = (titulo: string, texto = "") => classificar(vaga(titulo), texto);
+const c = (titulo: string, texto = ""): VagaRadar => ({
+  ...classificar(vaga(titulo), texto), atividades: [], anos: null, faz: [], pede: [],
+});
 
 test("reconhece família e referência do O*NET", () => {
   for (const [titulo, familia, onet] of [

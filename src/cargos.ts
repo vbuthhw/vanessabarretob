@@ -38,7 +38,11 @@ export function nomeDoCargo(titulo: string): string {
 const NOVAS: [RegExp, string][] = [
   [/\bprompt engineer\w*|\bagent prompts?\b/i, "o trabalho central é escrever e testar instruções para modelos de IA, algo que só existe por causa deles"],
   [/\bforward deployed\b|\bdeployed engineer\b|\bai deployment\b/i, "o profissional implanta IA dentro da operação do cliente, juntando engenharia, consultoria e produto em uma só função"],
-  [/\balignment\b|\binterpretability\b|\bai safety\b|\bpreparedness\b|\bresponsible scaling\b|\bsafeguards\b/i, "o foco é entender e controlar os riscos do próprio modelo de IA, e não os de um sistema comum"],
+  [/\binterpretability\b/i, "o objetivo é descobrir como o modelo de IA chega às respostas por dentro"],
+  [/\balignment\b/i, "o objetivo é fazer o modelo de IA agir conforme a intenção das pessoas"],
+  [/\bsafeguards\b/i, "o objetivo é criar barreiras contra o mau uso do modelo de IA"],
+  [/\bpreparedness\b|\bresponsible scaling\b/i, "o objetivo é antecipar riscos graves antes de lançar modelos mais capazes"],
+  [/\bai safety\b/i, "o objetivo é controlar riscos do próprio modelo de IA, e não os de um sistema comum"],
   [/\bmodel (?:behavior|policy|welfare|evaluations?)\b|\bevals?\b/i, "o objeto do trabalho é o comportamento do modelo de IA: definir, medir e corrigir como ele responde"],
   [/\bai governance\b|\bai ethic\w*|\bsocietal impacts?\b/i, "trata de regras e impactos específicos do uso de IA"],
   [/\bai (?:trainer|tutor)\b|\bhuman data\b/i, "o trabalho é produzir ou avaliar os dados humanos que ensinam o modelo"],

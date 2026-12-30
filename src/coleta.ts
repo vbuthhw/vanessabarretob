@@ -4,6 +4,7 @@ import { gravarEstado, gravarRadar, lerEstado, lerRadar } from "./armazenamento.
 import { ehVagaDeCyber } from "./filtro.ts";
 import { conferirLinks } from "./links.ts";
 import { aplicarColeta, registrarFalha } from "./historico.ts";
+import { completarPerfis } from "./perfil.ts";
 import { atualizarRadar, classificar } from "./radar.ts";
 
 const mensagemDe = (erro: unknown) => (erro instanceof Error ? erro.message : String(erro));
@@ -16,7 +17,13 @@ async function coletarRadar(
   agora: string,
 ): Promise<void> {
   const textos = semTextoInstitucional(coletadas.map((v) => v.descricao));
-  const todas = coletadas.map((vaga, i) => ({ vaga, radar: classificar(vaga, textos[i] ?? "") }));
+  const perfis = completarPerfis(
+    coletadas.map((vaga, i) => {
+      const limpo = textos[i] ?? "";
+      return { vaga: classificar(vaga, limpo), bruto: vaga.descricao, limpo };
+    }),
+  );
+  const todas = coletadas.map((vaga, i) => ({ vaga, radar: perfis[i]! }));
   // As de cyber já foram conferidas nesta mesma coleta.
   const links = await conferirLinks(coletadas.filter((v) => !ehVagaDeCyber(v)));
   const abertas = todas.filter(({ vaga }) => !invalidos.has(vaga.id) && !links.invalidos.has(vaga.id));
