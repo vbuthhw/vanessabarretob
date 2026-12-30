@@ -2,11 +2,11 @@ import type { Analise } from "./tipos.ts";
 import { normalizar } from "./filtro.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 3;
+export const VERSAO_ANALISE = 4;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.
-const SKILLS: [string, RegExp][] = [
+export const SKILLS: [string, RegExp][] = [
   ["Python", /\bpython\b/gi],
   ["Go", /\bgolang\b|(?<=[,/(]\s?|\b(?:or|and|in)\s)Go(?=\s*[,/).;]|\s+(?:or|and)\b)/g],
   ["Rust", /\bRust\b/g],

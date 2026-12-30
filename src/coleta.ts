@@ -1,10 +1,31 @@
-import type { Empresa } from "./tipos.ts";
-import { gravarEstado, lerEstado } from "./armazenamento.ts";
+import type { Empresa, VagaColetada } from "./tipos.ts";
+import { semTextoInstitucional } from "./analise.ts";
+import { gravarEstado, gravarRadar, lerEstado, lerRadar } from "./armazenamento.ts";
 import { ehVagaDeCyber } from "./filtro.ts";
 import { conferirLinks } from "./links.ts";
 import { aplicarColeta, registrarFalha } from "./historico.ts";
+import { atualizarRadar, classificar } from "./radar.ts";
 
 const mensagemDe = (erro: unknown) => (erro instanceof Error ? erro.message : String(erro));
+
+/** Radar de carreiras: todas as áreas, a partir da mesma coleta. */
+async function coletarRadar(
+  empresa: Empresa,
+  coletadas: VagaColetada[],
+  invalidos: Set<string>,
+  agora: string,
+): Promise<void> {
+  const textos = semTextoInstitucional(coletadas.map((v) => v.descricao));
+  const todas = coletadas.map((vaga, i) => ({ vaga, radar: classificar(vaga, textos[i] ?? "") }));
+  // As de cyber já foram conferidas nesta mesma coleta.
+  const links = await conferirLinks(coletadas.filter((v) => !ehVagaDeCyber(v)));
+  const abertas = todas.filter(({ vaga }) => !invalidos.has(vaga.id) && !links.invalidos.has(vaga.id));
+  await gravarRadar(
+    empresa.id,
+    atualizarRadar(await lerRadar(empresa.id), abertas.map((a) => a.radar), agora, links.aviso),
+  );
+  console.log(`${empresa.nome}: radar com ${abertas.length} vagas de todas as áreas`);
+}
 
 export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   const estado = await lerEstado(empresa.id);
@@ -12,16 +33,27 @@ export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   await gravarEstado(empresa.id, { ...estado, ultimaTentativa: agora, emAndamento: true });
 
   let novo;
+  let coletadas: VagaColetada[] = [];
+  let invalidos = new Set<string>();
   try {
-    const coletadas = await empresa.coletar();
+    coletadas = await empresa.coletar();
     // Os links são abertos antes de gravar: o site nunca mostra como aberta uma vaga sem link.
     const links = await conferirLinks(coletadas.filter(ehVagaDeCyber));
+    invalidos = links.invalidos;
     novo = aplicarColeta(estado, coletadas, agora, links);
   } catch (erro) {
     novo = registrarFalha(estado, mensagemDe(erro), agora);
   }
   await gravarEstado(empresa.id, novo);
 
+  if (!novo.erro) {
+    try {
+      await coletarRadar(empresa, coletadas, invalidos, agora);
+    } catch (erro) {
+      // O radar mantém os dados anteriores e não atrapalha o monitor de cyber.
+      console.error(`${empresa.nome}: radar falhou - ${mensagemDe(erro)}`);
+    }
+  }
   if (novo.erro) console.error(`${empresa.nome}: falhou - ${novo.erro}`);
   else {
     const abertas = Object.values(novo.vagas).filter((v) => v.status === "aberta").length;

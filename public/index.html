@@ -43,6 +43,7 @@
       <button type="button" data-aba="skills" aria-pressed="false">Skills</button>
       <button type="button" data-aba="cargos" aria-pressed="false">Cargos</button>
       <button type="button" data-aba="reports" aria-pressed="false">Reports</button>
+      <button type="button" data-aba="radar" aria-pressed="false">Radar de carreiras</button>
     </nav>
     <section id="aba-vagas">
     <div class="barra">
@@ -82,7 +83,7 @@
     <section id="aba-reports" hidden>
       <h2>Números do monitoramento</h2>
       <p class="nota">Seguem os filtros de busca, empresa, local e carreira. O filtro de status não muda esta aba.</p>
-      <dl id="numeros"></dl>
+      <dl id="numeros" class="numeros"></dl>
       <div class="grafico">
         <h3>Vagas por mês de publicação</h3>
         <div id="historico-geral"></div>
@@ -104,6 +105,48 @@
       <p class="nota">Os gráficos por mês usam a data de publicação informada pela empresa e só incluem vagas que o robô encontrou. Vagas antigas que já tinham fechado não aparecem, então os meses recentes tendem a parecer maiores. O mês atual ainda está incompleto.</p>
       <p class="nota">Uma vaga é dada como fechada no dia em que some da lista da empresa ou em que o link dela deixa de abrir. O robô olha uma vez por dia, então a data pode ter um dia de diferença. Sumir do site não diz se alguém foi contratado.</p>
       <p class="nota">Uma vaga com vários locais conta uma vez em cada um. “Novas” são as que surgiram nos últimos 7 dias, depois da primeira coleta.</p>
+    </section>
+    <section id="aba-radar" hidden>
+      <h2>Radar de carreiras</h2>
+      <p class="nota">Vagas abertas de todas as áreas, não só de cyber, para apoiar decisões sobre cargos, skills, contratação e capacitação.</p>
+      <p id="radar-aviso" role="status"></p>
+      <div id="radar-conteudo" hidden>
+        <label class="radar-filtro">Empresa <select id="radar-empresa"></select></label>
+        <dl id="radar-numeros" class="numeros"></dl>
+        <div class="grafico">
+          <h3>Resumo da semana</h3>
+          <ul id="radar-resumo"></ul>
+        </div>
+        <div class="grafico">
+          <h3>Vagas por mês de publicação</h3>
+          <p class="nota">Só entram vagas ainda abertas. Meses antigos parecem menores porque parte das vagas deles já fechou.</p>
+          <div id="radar-historico"></div>
+        </div>
+        <h3>Alertas</h3>
+        <p class="nota">Indícios automáticos, criados por regras. Confirmar ou descartar vale para as próximas coletas e fica salvo só neste aparelho.</p>
+        <div id="radar-alertas"></div>
+        <button id="radar-mais-alertas" type="button" hidden></button>
+        <button id="radar-descartados" type="button" hidden></button>
+        <div class="grafico">
+          <h3>Skills mais pedidas por família</h3>
+          <label>Família <select id="radar-familia"></select></label>
+          <p class="nota" id="radar-nota-skills"></p>
+          <table class="skills">
+            <thead><tr><th>Skill</th><th>Vagas</th><th>Evolução</th></tr></thead>
+            <tbody id="radar-skills"></tbody>
+          </table>
+        </div>
+        <h3>Famílias de cargos</h3>
+        <div id="radar-familias"></div>
+        <p id="radar-coleta" class="nota"></p>
+        <div class="grafico">
+          <h3>Fila não analisada</h3>
+          <p id="radar-fila"></p>
+          <details><summary>Ver títulos</summary><ul id="radar-fila-lista"></ul></details>
+        </div>
+        <p class="nota"><b>Traditional:</b> cargo conhecido, sem tema novo relevante. <b>Emerging:</b> função que ganhou forma com a IA generativa. <b>New Demand:</b> cargo conhecido que passou a pedir algo novo. <b>Not analyzed:</b> título que as regras não reconhecem.</p>
+        <p class="nota">As empresas monitoradas hoje são de IA, então temas de IA aparecem mais aqui do que no mercado em geral. Referências de cargo: <a href="https://www.onetcenter.org/database.html" target="_blank" rel="noopener noreferrer">O*NET</a>, U.S. Department of Labor (CC BY 4.0); a associação aos cargos é deste painel.</p>
+      </div>
     </section>
   </main>
   <footer>

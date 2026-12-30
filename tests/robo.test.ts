@@ -8,6 +8,7 @@ import { BlobsServer } from "@netlify/blobs/server";
 import type { Context } from "@netlify/functions";
 import agendador from "../netlify/functions/agendador.mts";
 import coletar from "../netlify/functions/coletar.mts";
+import radar from "../netlify/functions/radar.mts";
 import vagas from "../netlify/functions/vagas.mts";
 import type { Painel } from "../src/painel.ts";
 
@@ -87,6 +88,11 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   const daAnthropic = p.vagas.find((v) => v.empresa === "Anthropic");
   assert.deepEqual(daAnthropic?.analise?.skills, [["Python", 1], ["AWS", 1]]);
   assert.ok(!JSON.stringify(p).includes("Python and AWS"));
+
+  // A mesma coleta alimenta o radar, com todas as áreas.
+  const r = (await (await radar()).json()) as { completo: boolean; empresas: { nome: string; vagas: unknown[] }[] };
+  assert.equal(r.completo, true);
+  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2]]);
 
   // Uma empresa muda; a outra falha e mantém as vagas abertas.
   greenhouse = respostaG([vagaG(2, "Engineer 2"), vagaG(3, "Engineer 3")]);
