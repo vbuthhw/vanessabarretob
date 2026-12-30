@@ -1,11 +1,16 @@
 import type { VagaColetada } from "./tipos.ts";
-import { carreiraDe, SKILLS } from "./analise.ts";
+import { carreiraDe, SKILLS, VERSAO_ANALISE } from "./analise.ts";
+import { motivoDeNovaCarreira, nomeDoCargo } from "./cargos.ts";
 import { ehVagaDeCyber, normalizar } from "./filtro.ts";
 
 export type TipoRadar = "Traditional" | "Emerging" | "New Demand" | "Not analyzed";
 
 export interface VagaRadar {
   titulo: string;
+  /** Nome do cargo sem nível nem especialidade: é o que junta as vagas. */
+  cargo: string;
+  /** Por que o nome do cargo sugere uma carreira nova. */
+  motivoNova: string | null;
   url: string;
   publicadaEm: string | null;
   familia: string | null;
@@ -19,17 +24,34 @@ export interface VagaRadar {
   skills: string[];
 }
 
+export interface VagaFechada {
+  titulo: string;
+  cargo: string;
+  url: string;
+  publicadaEm: string | null;
+  fechadaEm: string;
+  /** Dias entre a publicação e o fechamento. */
+  dias: number | null;
+}
+
 /** Retrato de uma semana: vagas e skills por família. */
 export interface Semana {
   /** Segunda-feira da semana, AAAA-MM-DD. */
   inicio: string;
   familias: Record<string, { vagas: number; skills: Record<string, number> }>;
+  /** Vagas abertas por cargo. */
+  cargos?: Record<string, number>;
 }
 
 export interface EstadoRadar {
   coletadoEm: string;
   avisoLinks: string | null;
+  /** Regras com que as vagas foram lidas. */
+  versao?: number;
+  /** Quando o radar passou a registrar fechamentos. */
+  fechamentosDesde?: string;
   vagas: VagaRadar[];
+  fechadas?: VagaFechada[];
   semanas: Semana[];
 }
 
@@ -104,10 +126,6 @@ function familiaDe(vaga: { titulo: string; area: string }): [string, string | nu
   return achada ? [achada[0], achada[2]] : null;
 }
 
-// Funções que surgiram ou ganharam forma própria com a IA generativa.
-const TITULO_EMERGENTE =
-  /\b(?:prompt engineer\w*|forward deployed|deployed engineer|alignment|interpretability|model (?:behavior|policy|welfare|evaluations?)|ai (?:safety|literacy|adoption|deployment|success|trainer|tutor|ethic\w*|enablement|architect|strategist|transformation|governance)|agentic|ai agents?|agent (?:engineer|infrastructure|platform|prompts?)|llms?|applied ai|human data|evals?|responsible scaling|societal impacts?|preparedness|safeguards|generative ai|genai)\b/i;
-
 /** Temas novos que um cargo conhecido pode passar a pedir. */
 const TEMAS: [string, RegExp][] = [
   ["AI agents", /\bagentic\b|\b(?:AI|LLM|autonomous) agents?\b/gi],
@@ -172,7 +190,7 @@ export function classificar(vaga: VagaColetada, texto: string): VagaRadar {
   const achada = familiaDe(vaga);
   const familia = achada?.[0] ?? null;
   const emergente =
-    TITULO_EMERGENTE.test(vaga.titulo) ||
+    motivoDeNovaCarreira(vaga.titulo) !== null ||
     (familia === CYBER && carreiraDe(vaga.titulo, texto).tipo === "nova");
 
   // Em pesquisa de IA esses temas são o próprio trabalho, não uma novidade.
@@ -193,8 +211,11 @@ export function classificar(vaga: VagaColetada, texto: string): VagaRadar {
   if (tipo === "Emerging") evidencia = vaga.titulo;
   if (tipo === "New Demand" && principal) evidencia = trecho(texto, principal.posicao);
 
+  const cargo = nomeDoCargo(vaga.titulo);
   return {
     titulo: vaga.titulo,
+    cargo,
+    motivoNova: motivoDeNovaCarreira(cargo),
     url: vaga.url,
     publicadaEm: vaga.publicadaEm,
     familia,
@@ -207,6 +228,29 @@ export function classificar(vaga: VagaColetada, texto: string): VagaRadar {
 }
 
 const SEMANAS_GUARDADAS = 104;
+const FECHADAS_GUARDADAS = 5000;
+const DIA = 86_400_000;
+
+/** Vagas do retrato anterior que saíram do site desde então. */
+function fechamentos(anterior: EstadoRadar | null, abertas: VagaRadar[], agora: string): VagaFechada[] {
+  const urls = new Set(abertas.map((v) => v.url));
+  const antigas = (anterior?.fechadas ?? []).filter((v) => !urls.has(v.url));
+  const antes = anterior?.vagas ?? [];
+  const sairam = antes.filter((v) => !urls.has(v.url));
+  // Quase tudo sumindo de uma vez indica endereço alterado, não vagas fechadas.
+  if (sairam.length >= 20 && sairam.length > antes.length / 2) return antigas;
+  const novas = sairam.map((v) => ({
+    titulo: v.titulo,
+    cargo: nomeDoCargo(v.titulo),
+    url: v.url,
+    publicadaEm: v.publicadaEm,
+    fechadaEm: agora,
+    dias: v.publicadaEm
+      ? Math.max(0, Math.floor((Date.parse(agora) - Date.parse(v.publicadaEm)) / DIA))
+      : null,
+  }));
+  return [...antigas, ...novas].slice(-FECHADAS_GUARDADAS);
+}
 
 export function semanaDe(iso: string): string {
   const d = new Date(iso);
@@ -222,7 +266,9 @@ export function atualizarRadar(
   avisoLinks: string | null = null,
 ): EstadoRadar {
   const familias: Semana["familias"] = {};
+  const cargos: Record<string, number> = {};
   for (const v of vagas) {
+    cargos[v.cargo] = (cargos[v.cargo] ?? 0) + 1;
     const f = (familias[v.familia ?? "Not analyzed"] ??= { vagas: 0, skills: {} });
     f.vagas++;
     for (const s of v.skills) f.skills[s] = (f.skills[s] ?? 0) + 1;
@@ -232,7 +278,10 @@ export function atualizarRadar(
   return {
     coletadoEm: agora,
     avisoLinks,
+    versao: VERSAO_ANALISE,
+    fechamentosDesde: anterior?.fechamentosDesde ?? anterior?.coletadoEm ?? agora,
     vagas,
-    semanas: [...semanas, { inicio, familias }].slice(-SEMANAS_GUARDADAS),
+    fechadas: fechamentos(anterior, vagas, agora),
+    semanas: [...semanas, { inicio, familias, cargos }].slice(-SEMANAS_GUARDADAS),
   };
 }

@@ -1,4 +1,5 @@
 import type { Config } from "@netlify/functions";
+import { VERSAO_ANALISE } from "../../src/analise.ts";
 import { lerRadar } from "../../src/armazenamento.ts";
 import { EMPRESAS } from "../../src/empresas.ts";
 import { ONET } from "../../src/radar.ts";
@@ -10,13 +11,16 @@ export default async () => {
     EMPRESAS.map(async ({ id, nome }) => ({ nome, radar: await lerRadar(id) })),
   );
   const empresas = lidas.flatMap(({ nome, radar }) =>
-    radar
+    // Lido com regras antigas: espera a releitura, que começa sozinha.
+    radar?.versao === VERSAO_ANALISE
       ? [{
           nome,
           coletadoEm: radar.coletadoEm,
           avisoLinks: radar.avisoLinks,
           desde: radar.semanas[0]?.inicio ?? null,
           vagas: radar.vagas,
+          fechadas: radar.fechadas ?? [],
+          fechamentosDesde: radar.fechamentosDesde ?? radar.coletadoEm,
           semanas: radar.semanas.slice(-SEMANAS_NO_PAINEL),
         }]
       : [],

@@ -1,6 +1,7 @@
 // Dados fictícios.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { nomeDoCargo } from "../src/cargos.ts";
 import { atualizarRadar, classificar, ONET, semanaDe } from "../src/radar.ts";
 
 const vaga = (titulo: string) => ({
@@ -52,4 +53,48 @@ test("guarda um retrato por semana", () => {
   assert.equal(b.semanas.length, 1);
   assert.deepEqual(b.semanas[0]?.familias["Software Engineering"], { vagas: 2, skills: { Python: 2 } });
   assert.equal(atualizarRadar(b, v, "2027-01-04T09:00:00Z").semanas.length, 2);
+});
+
+test("junta cargos pelo nome, sem nível nem especialidade", () => {
+  for (const [titulo, cargo] of [
+    ["Senior Software Engineer, Inference", "Software Engineer"],
+    ["Staff+ Software Engineer, Data Infrastructure", "Software Engineer"],
+    ["Senior / Staff Software Engineer", "Software Engineer"],
+    ["Senior/Staff Software Engineer - London", "Software Engineer"],
+    ["Software Engineer II (Remote)", "Software Engineer"],
+    ["[Expression of Interest] Research Scientist", "Research Scientist"],
+    ["Research Engineer / Research Scientist, Pre-training", "Research Engineer"],
+    ["Full-Stack Engineer", "Full Stack Engineer"],
+    ["Manager, Sales Development", "Sales Development Manager"],
+    ["Lead, Security", "Security Lead"],
+    ["Enterprise Account Executive, Healthcare", "Account Executive"],
+    ["Member of Technical Staff", "Member of Technical Staff"],
+    ["Chief of Staff", "Chief of Staff"],
+    ["Associate General Counsel", "Associate General Counsel"],
+    ["Software Engineer Intern", "Software Engineer"],
+    ["Lead", "Lead"],
+  ] as const) assert.equal(nomeDoCargo(titulo), cargo, titulo);
+});
+
+test("nova carreira vem com motivo ligado ao nome do cargo", () => {
+  assert.match(c("Forward Deployed Engineer, Tokyo").motivoNova!, /cliente/);
+  // A especialidade é nova, mas o cargo continua sendo o mesmo.
+  const r = c("Software Engineer, AI Safety");
+  assert.equal(r.motivoNova, null);
+  assert.equal(r.tipo, "Emerging");
+});
+
+test("registra o fechamento com o tempo no ar e desfaz se a vaga voltar", () => {
+  const v = (n: number) => ({ ...c("Software Engineer"), url: `https://exemplo.invalid/${n}`, publicadaEm: "2026-12-01T00:00:00Z" });
+  const a = atualizarRadar(null, [v(1), v(2)], "2026-12-20T09:00:00Z");
+  assert.deepEqual(a.fechadas, []);
+  const b = atualizarRadar(a, [v(1)], "2026-12-21T09:00:00Z");
+  assert.deepEqual(b.fechadas?.map((f) => [f.url, f.cargo, f.dias]), [["https://exemplo.invalid/2", "Software Engineer", 20]]);
+  assert.equal(b.fechamentosDesde, "2026-12-20T09:00:00Z");
+  assert.equal(atualizarRadar(b, [v(1)], "2026-12-22T09:00:00Z").fechadas?.[0]?.dias, 20);
+  assert.deepEqual(atualizarRadar(b, [v(1), v(2)], "2026-12-22T09:00:00Z").fechadas, []);
+  // Endereços todos trocados: não é fechamento.
+  const muitas = (de: number) => Array.from({ length: 30 }, (_, i) => v(de + i));
+  const antes = atualizarRadar(null, muitas(0), "2026-12-20T09:00:00Z");
+  assert.deepEqual(atualizarRadar(antes, muitas(100), "2026-12-21T09:00:00Z").fechadas, []);
 });

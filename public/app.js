@@ -444,7 +444,7 @@ for (const botao of document.querySelectorAll("[data-aba]")) {
     // O radar tem filtro próprio e só carrega quando é aberto.
     const radar = botao.dataset.aba === "radar";
     filtros.hidden = radar;
-    if (radar) import("./radar.js").then((m) => m.abrirRadar(histograma));
+    if (radar) import("./radar.js").then((m) => m.abrirRadar({ histograma, tempoAteFechar }));
   });
 }
 $("escolha-skill").addEventListener("change", mostrarHistoricoDaSkill);

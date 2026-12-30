@@ -1,15 +1,22 @@
 // Aba "Radar de carreiras": todas as áreas, só com regras (sem IA).
+import { graficoDeLinhas } from "./linhas.js";
+
 const $ = (id) => document.getElementById(id);
 const SEMANAS_PARA_TENDENCIA = 8;
 const MINIMO_NO_ALERTA = 3;
 const ALERTAS_INICIAIS = 8;
+const CARGOS_POR_VEZ = 10;
+const SKILLS_POR_CARGO = 6;
+const PARTE_PARA_NOVO_ESCOPO = 30; // % das vagas do cargo
+const CARGOS_NO_GRAFICO = 5;
 const CHAVE = "radar-decisoes";
-const TIPOS = ["Emerging", "New Demand", "Traditional", "Not analyzed"];
 const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 const porcento = (n, total) => (total ? Math.round((n / total) * 100) : 0);
 const dataCurta = (iso) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
 let histograma = null;
+let tempoAteFechar = null;
+let cargosVisiveis = CARGOS_POR_VEZ;
 let dados = null;
 let carregando = false;
 let verDescartados = false;
@@ -62,6 +69,236 @@ function vagasFiltradas() {
   return dados.empresas
     .filter((e) => !empresa || e.nome === empresa)
     .flatMap((e) => e.vagas.map((v) => ({ ...v, empresa: e.nome })));
+}
+
+const ESCOPOS = {
+  nova: "⚠ Alerta de nova carreira",
+  escopo: "Novo escopo",
+  tradicional: "Tradicional",
+  sem: "Não analisado",
+};
+const chaveDoCargo = (nome) => nome.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Uma vaga por linha vira um cargo por linha, com o escopo e o porquê. */
+function agruparCargos(vagas) {
+  const grupos = new Map();
+  for (const v of vagas) {
+    const chave = chaveDoCargo(v.cargo);
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(v);
+  }
+  return [...grupos].map(([chave, lista]) => ({
+    chave,
+    nome: contar(lista, (v) => [v.cargo])[0][0],
+    vagas: lista,
+    ...escopoDoCargo(lista),
+  })).sort((a, b) => b.vagas.length - a.vagas.length || a.nome.localeCompare(b.nome));
+}
+
+function escopoDoCargo(lista) {
+  const total = lista.length;
+  const empresas = new Set(lista.map((v) => v.empresa)).size;
+  const familia = contar(lista.filter((v) => v.familia), (v) => [v.familia])[0]?.[0];
+  const onet = contar(lista.filter((v) => v.onet), (v) => [v.onet])[0]?.[0];
+  const comNovidade = lista.filter((v) => v.tipo === "New Demand" || v.tipo === "Emerging");
+  const emergentes = lista.filter((v) => v.tipo === "Emerging");
+  const parte = porcento(comNovidade.length, total);
+  const temas = contar(comNovidade, (v) => v.temas).slice(0, 3)
+    .map(([t, n]) => `${t} (${plural(n, "vaga", "vagas")})`).join(", ");
+  const prova = comNovidade.find((v) => v.tipo === "New Demand" && v.evidencia);
+  const parecido = onet
+    ? ` O cargo tradicional mais próximo é ${dados.onet[onet]}, no O*NET.`
+    : " As regras não acharam um cargo tradicional equivalente.";
+
+  const motivoNova = lista.find((v) => v.motivoNova)?.motivoNova;
+  const cyberNova = familia === "Cybersecurity" && emergentes.length >= total / 2;
+  if (motivoNova || cyberNova) {
+    const razao = motivoNova
+      ? `Pelo nome, ${motivoNova}.`
+      : `${emergentes.length} de ${plural(total, "vaga", "vagas")} tratam de segurança de IA, tema que não faz parte das funções clássicas de cyber.`;
+    const media = total >= 3 && empresas >= 2;
+    return {
+      escopo: "nova",
+      motivo: razao + parecido + (temas ? ` As vagas também citam ${temas}.` : ""),
+      confianca: `Confiança ${media ? "média" : "baixa"}: ${plural(total, "vaga", "vagas")} em ${plural(empresas, "empresa", "empresas")}. É um indício, não uma confirmação.`,
+      prova,
+    };
+  }
+  if (parte >= PARTE_PARA_NOVO_ESCOPO) {
+    return {
+      escopo: "escopo",
+      motivo: `O cargo já existia, mas ${comNovidade.length} de ${plural(total, "vaga", "vagas")} (${parte}%) trazem temas novos` + (temas ? `: ${temas}.` : " no título."),
+      confianca: total < 3 ? "Confiança baixa: são poucas vagas." : null,
+      prova,
+    };
+  }
+  if (!familia) {
+    return { escopo: "sem", motivo: "As regras não reconhecem este nome de cargo, então não dá para dizer se é tradicional ou novo.", confianca: null };
+  }
+  return {
+    escopo: "tradicional",
+    motivo: `Cargo conhecido, da família ${familia}` + (onet ? ` (O*NET: ${dados.onet[onet]})` : "") +
+      (comNovidade.length ? `. Só ${comNovidade.length} de ${plural(total, "vaga traz", "vagas trazem")} temas novos.` : ", sem temas novos relevantes nas vagas."),
+    confianca: null,
+  };
+}
+
+function mostrarTotal(vagas, cargos) {
+  const n = (escopo) => cargos.filter((c) => c.escopo === escopo).length;
+  $("radar-total").textContent = vagas.length.toLocaleString("pt-BR");
+  $("radar-total-detalhe").textContent =
+    `em ${plural(cargos.length, "cargo", "cargos")}: ${n("tradicional")} de escopo tradicional, ${n("escopo")} com novo escopo, ${plural(n("nova"), "alerta", "alertas")} de nova carreira e ${plural(n("sem"), "não analisado", "não analisados")}`;
+}
+
+function cartaoDeCargo(c, posicao) {
+  const cartao = el("article", "", "cartao-cargo");
+  const topo = el("div", "", "topo-cargo");
+  topo.append(el("h4", `${posicao}. ${c.nome}`), el("strong", plural(c.vagas.length, "vaga", "vagas")));
+  const selo = el("p");
+  selo.append(el("span", ESCOPOS[c.escopo], `selo escopo-${c.escopo}`));
+  cartao.append(topo, selo, el("p", c.motivo, "motivo"));
+  if (c.confianca) cartao.append(el("p", c.confianca, "nota"));
+
+  const skills = contar(c.vagas, (v) => v.skills).slice(0, SKILLS_POR_CARGO);
+  if (skills.length) {
+    const tabela = el("table", "", "skills");
+    const corpo = el("tbody");
+    for (const [nome, n] of skills) {
+      const tr = el("tr");
+      tr.append(el("td", nome), celulaComBarra(n / c.vagas.length, `${porcento(n, c.vagas.length)}% (${n})`));
+      corpo.append(tr);
+    }
+    tabela.append(corpo);
+    cartao.append(el("p", "Skills mais pedidas", "rotulo-skills"), tabela);
+  } else {
+    cartao.append(el("p", "Nenhuma skill do nosso dicionário aparece nestas vagas.", "nota"));
+  }
+
+  const mais = el("details");
+  mais.append(el("summary", "Ver vagas e histórico do cargo"));
+  mais.addEventListener("toggle", () => {
+    if (!mais.open || mais.childElementCount > 1) return;
+    if (c.prova) {
+      const citacao = el("blockquote", `“${c.prova.evidencia}”`);
+      citacao.lang = "en";
+      const fonte = el("p", "Trecho de: ", "nota");
+      fonte.append(link(`${c.prova.titulo} (${c.prova.empresa})`, c.prova.url));
+      mais.append(citacao, fonte);
+    }
+    const ul = el("ul");
+    ul.append(...c.vagas.map((v) => {
+      const li = el("li");
+      li.append(link(`${v.titulo} (${v.empresa})`, v.url));
+      return li;
+    }));
+    mais.append(histograma(c.vagas), ul);
+  });
+  cartao.append(mais);
+  return cartao;
+}
+
+function mostrarCargos(cargos) {
+  const escopo = $("radar-escopo").value;
+  const lista = cargos.filter((c) => !escopo || c.escopo === escopo);
+  $("radar-cargos").replaceChildren(
+    ...(lista.length
+      ? lista.slice(0, cargosVisiveis).map((c, i) => cartaoDeCargo(c, i + 1))
+      : [el("p", "Nenhum cargo com esse filtro.", "nota")]),
+  );
+  const restam = lista.length - cargosVisiveis;
+  $("radar-mais-cargos").hidden = restam <= 0;
+  $("radar-mais-cargos").textContent = `Ver mais cargos (faltam ${restam})`;
+}
+
+function fechadasFiltradas() {
+  const empresa = $("radar-empresa").value;
+  return dados.empresas.filter((e) => !empresa || e.nome === empresa).flatMap((e) => e.fechadas);
+}
+const mediaDe = (ns) => Math.round(ns.reduce((s, n) => s + n, 0) / ns.length);
+
+function mostrarFechamento() {
+  const fechadas = fechadasFiltradas();
+  const comTempo = fechadas.filter((v) => v.dias !== null);
+  const desde = dados.empresas.map((e) => e.fechamentosDesde).sort().at(-1);
+  const cartao = (rotulo, valor, detalhe) => {
+    const div = el("div");
+    div.append(el("dt", rotulo), el("dd", valor, "valor"), el("dd", detalhe, "detalhe"));
+    return div;
+  };
+  $("radar-fechamento").replaceChildren(
+    cartao("Tempo médio", comTempo.length ? plural(mediaDe(comTempo.map((v) => v.dias)), "dia", "dias") : "–", "da publicação ao fechamento"),
+    cartao("Vagas fechadas", fechadas.length.toLocaleString("pt-BR"), `desde ${dataCurta(desde)}`),
+  );
+  $("radar-faixas").replaceChildren(tempoAteFechar(fechadas.map((v) => ({ diasAberta: v.dias }))));
+
+  const grupos = new Map();
+  for (const v of comTempo) {
+    const chave = chaveDoCargo(v.cargo);
+    if (!grupos.has(chave)) grupos.set(chave, { nome: v.cargo, dias: [] });
+    grupos.get(chave).dias.push(v.dias);
+  }
+  const ordem = [...grupos.values()].sort((a, b) => b.dias.length - a.dias.length).slice(0, 10);
+  const blocos = [];
+  if (ordem.length) {
+    const tabela = el("table", "", "skills");
+    const cabeca = el("thead");
+    const linha = el("tr");
+    linha.append(el("th", "Cargo"), el("th", "Tempo médio"), el("th", "Fechadas"));
+    cabeca.append(linha);
+    const corpo = el("tbody");
+    const maior = Math.max(1, ...ordem.map((g) => mediaDe(g.dias)));
+    for (const g of ordem) {
+      const tr = el("tr");
+      const media = mediaDe(g.dias);
+      tr.append(el("td", g.nome), celulaComBarra(media / maior, plural(media, "dia", "dias")), el("td", String(g.dias.length), "numero"));
+      corpo.append(tr);
+    }
+    tabela.append(cabeca, corpo);
+    blocos.push(el("h4", "Por cargo"), tabela);
+  }
+  $("radar-fechamento-cargos").replaceChildren(...blocos);
+  $("radar-nota-fechamento").textContent =
+    "Uma vaga fecha quando sai do site da empresa ou quando o link deixa de abrir; não dá para saber se alguém foi contratado." +
+    (fechadas.length && fechadas.length < 30 ? " Com poucas vagas fechadas, a média ainda pode mudar bastante." : "");
+}
+
+/** Até haver 8 semanas de retratos, usa a data de publicação das vagas. */
+function mostrarTendencia(cargos) {
+  const maiores = cargos.slice(0, CARGOS_NO_GRAFICO);
+  const semanas = semanasComparaveis().filter((s) => s.cargos);
+  if (semanas.length >= SEMANAS_PARA_TENDENCIA) {
+    $("radar-tendencia").replaceChildren(graficoDeLinhas(
+      semanas.map((s) => dataCurta(s.inicio).slice(0, 5)),
+      maiores.map((c) => ({ nome: c.nome, valores: semanas.map((s) => s.cargos[c.chave] ?? 0) })),
+      "Semana",
+    ));
+    $("radar-nota-tendencia").textContent = `Vagas abertas por semana nos ${maiores.length} cargos com mais vagas.`;
+    return;
+  }
+  const mesDe = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
+  const [ano, mes] = mesDe(new Date()).split("-").map(Number);
+  // Dois meses a mais no início, para a média de 3 meses já começar completa.
+  const meses = Array.from({ length: 14 }, (_, i) => new Date(Date.UTC(ano, mes - 14 + i, 1)));
+  const fechadas = fechadasFiltradas();
+  const series = maiores.map((c) => {
+    const porMes = new Map(contar(
+      [...c.vagas, ...fechadas.filter((v) => chaveDoCargo(v.cargo) === c.chave)].filter((v) => v.publicadaEm),
+      (v) => [mesDe(v.publicadaEm)],
+    ));
+    const n = meses.map((d) => porMes.get(d.toISOString().slice(0, 7)) ?? 0);
+    return {
+      nome: c.nome,
+      valores: n.slice(2).map((_, i) => (n[i] + n[i + 1] + n[i + 2]) / 3),
+      contagens: n.slice(2),
+    };
+  });
+  $("radar-tendencia").replaceChildren(graficoDeLinhas(
+    meses.slice(2).map((d) => d.toLocaleDateString("pt-BR", { timeZone: "UTC", month: "short" }).replace(".", "")),
+    series,
+    "Mês",
+  ));
+  $("radar-nota-tendencia").textContent =
+    `Vagas publicadas por mês nos ${maiores.length} cargos com mais vagas; a linha é a média de 3 meses. Atenção: vagas que fecharam antes de o radar existir não entram, então os meses antigos parecem menores e a subida pode estar exagerada. Com 8 semanas de coleta, o gráfico passa a mostrar as vagas abertas em cada semana.`;
 }
 
 function criarAlertas(vagas) {
@@ -191,7 +428,17 @@ function semanasComparaveis() {
         for (const [s, n] of Object.entries(skills)) alvo.skills[s] = (alvo.skills[s] ?? 0) + n;
       }
     }
-    return { inicio, familias, empresas };
+    let cargos = {};
+    for (const e of escolhidas) {
+      const semana = e.semanas.find((s) => s.inicio === inicio);
+      // Semana guardada antes de o radar contar por cargo.
+      if (!semana.cargos) { cargos = null; break; }
+      for (const [c, n] of Object.entries(semana.cargos)) {
+        const chave = chaveDoCargo(c);
+        cargos[chave] = (cargos[chave] ?? 0) + n;
+      }
+    }
+    return { inicio, familias, empresas, cargos };
   });
 }
 
@@ -334,17 +581,11 @@ function mostrar() {
   const vagas = vagasFiltradas();
   const semanas = semanasComparaveis();
   opcoes($("radar-familia"), contar(vagas.filter((v) => v.familia), (v) => [v.familia]).map(([f]) => f));
-  const porTipo = new Map(contar(vagas, (v) => [v.tipo]));
-  const cartao = (rotulo, n, detalhe) => {
-    const div = el("div");
-    div.append(el("dt", rotulo), el("dd", n.toLocaleString("pt-BR"), "valor"));
-    if (detalhe) div.append(el("dd", detalhe, "detalhe"));
-    return div;
-  };
-  $("radar-numeros").replaceChildren(
-    cartao("Vagas abertas", vagas.length, "de todas as áreas"),
-    ...TIPOS.map((t) => cartao(t, porTipo.get(t) ?? 0, `${porcento(porTipo.get(t) ?? 0, vagas.length)}% das vagas`)),
-  );
+  const cargos = agruparCargos(vagas);
+  mostrarTotal(vagas, cargos);
+  mostrarCargos(cargos);
+  mostrarFechamento();
+  mostrarTendencia(cargos);
   $("radar-historico").replaceChildren(histograma(vagas));
   $("radar-coleta").textContent = dados.empresas
     .map((e) => `${e.nome}: coleta de ${new Date(e.coletadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}${e.avisoLinks ? ` (${e.avisoLinks})` : ""}`)
@@ -356,8 +597,8 @@ function mostrar() {
   mostrarFila(vagas);
 }
 
-export async function abrirRadar(desenharHistograma) {
-  histograma = desenharHistograma;
+export async function abrirRadar(graficos) {
+  ({ histograma, tempoAteFechar } = graficos);
   if (carregando || dados?.completo) return;
   carregando = true;
   try {
@@ -388,6 +629,14 @@ export async function abrirRadar(desenharHistograma) {
 }
 
 $("radar-empresa").addEventListener("change", mostrar);
+$("radar-escopo").addEventListener("change", () => {
+  cargosVisiveis = CARGOS_POR_VEZ;
+  mostrar();
+});
+$("radar-mais-cargos").addEventListener("click", () => {
+  cargosVisiveis += CARGOS_POR_VEZ;
+  mostrar();
+});
 $("radar-familia").addEventListener("change", () => mostrarSkills(vagasFiltradas(), semanasComparaveis()));
 $("radar-mais-alertas").addEventListener("click", () => {
   verTodos = !verTodos;

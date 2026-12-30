@@ -108,15 +108,42 @@
     </section>
     <section id="aba-radar" hidden>
       <h2>Radar de carreiras</h2>
-      <p class="nota">Vagas abertas de todas as áreas, não só de cyber, para apoiar decisões sobre cargos, skills, contratação e capacitação.</p>
+      <p class="nota">Vagas abertas de todas as áreas, não só de cyber, para apoiar decisões sobre cargos, skills, contratação e capacitação. As vagas são conferidas todo dia; o resumo e a evolução são semanais.</p>
       <p id="radar-aviso" role="status"></p>
       <div id="radar-conteudo" hidden>
+        <dl class="numeros radar-total"><div><dt>Vagas abertas</dt><dd class="valor" id="radar-total"></dd><dd class="detalhe" id="radar-total-detalhe"></dd></div></dl>
         <label class="radar-filtro">Empresa <select id="radar-empresa"></select></label>
-        <dl id="radar-numeros" class="numeros"></dl>
+
+        <h3>Cargos mais demandados e suas skills</h3>
+        <p class="nota">Vagas reunidas pelo nome do cargo, sem separar nível (Senior, Staff, Lead), time ou local. O percentual mostra quantas vagas do cargo citam a skill.</p>
+        <label class="radar-filtro">Escopo <select id="radar-escopo">
+          <option value="">Todos</option>
+          <option value="nova">Alerta de nova carreira</option>
+          <option value="escopo">Novo escopo</option>
+          <option value="tradicional">Tradicional</option>
+          <option value="sem">Não analisado</option>
+        </select></label>
+        <div id="radar-cargos"></div>
+        <button id="radar-mais-cargos" type="button" hidden>Ver mais cargos</button>
+
+        <h3>Tempo médio de fechamento</h3>
+        <div class="grafico">
+          <dl class="numeros" id="radar-fechamento"></dl>
+          <div id="radar-faixas"></div>
+          <div id="radar-fechamento-cargos"></div>
+          <p class="nota" id="radar-nota-fechamento"></p>
+        </div>
+
+        <h3>Tendência de demanda por cargo</h3>
+        <div class="grafico">
+          <div id="radar-tendencia"></div>
+          <p class="nota" id="radar-nota-tendencia"></p>
+        </div>
         <div class="grafico">
           <h3>Resumo da semana</h3>
           <ul id="radar-resumo"></ul>
         </div>
+        <details class="radar-mais"><summary>Mais detalhes: alertas, famílias de cargos e fila não analisada</summary>
         <div class="grafico">
           <h3>Vagas por mês de publicação</h3>
           <p class="nota">Só entram vagas ainda abertas. Meses antigos parecem menores porque parte das vagas deles já fechou.</p>
@@ -145,6 +172,7 @@
           <details><summary>Ver títulos</summary><ul id="radar-fila-lista"></ul></details>
         </div>
         <p class="nota"><b>Traditional:</b> cargo conhecido, sem tema novo relevante. <b>Emerging:</b> função que ganhou forma com a IA generativa. <b>New Demand:</b> cargo conhecido que passou a pedir algo novo. <b>Not analyzed:</b> título que as regras não reconhecem.</p>
+        </details>
         <p class="nota">As empresas monitoradas hoje são de IA, então temas de IA aparecem mais aqui do que no mercado em geral. Referências de cargo: <a href="https://www.onetcenter.org/database.html" target="_blank" rel="noopener noreferrer">O*NET</a>, U.S. Department of Labor (CC BY 4.0); a associação aos cargos é deste painel.</p>
       </div>
     </section>
