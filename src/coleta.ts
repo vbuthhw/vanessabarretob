@@ -4,6 +4,7 @@ import { gravarEstado, gravarRadar, lerEstado, lerRadar } from "./armazenamento.
 import { ehVagaDeCyber } from "./filtro.ts";
 import { conferirLinks } from "./links.ts";
 import { aplicarColeta, registrarFalha } from "./historico.ts";
+import { secoesProprias } from "./secoes.ts";
 import { completarPerfis } from "./perfil.ts";
 import { atualizarRadar, classificar } from "./radar.ts";
 
@@ -20,7 +21,7 @@ async function coletarRadar(
   const perfis = completarPerfis(
     coletadas.map((vaga, i) => {
       const limpo = textos[i] ?? "";
-      return { vaga: classificar(vaga, limpo), bruto: vaga.descricao, limpo };
+      return { vaga: classificar(vaga, limpo, secoesProprias(vaga.descricao, limpo).faz), bruto: vaga.descricao, limpo };
     }),
   );
   const todas = coletadas.map((vaga, i) => ({ vaga, radar: perfis[i]! }));

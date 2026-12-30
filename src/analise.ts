@@ -1,8 +1,9 @@
 import type { Analise } from "./tipos.ts";
 import { normalizar } from "./filtro.ts";
+import { secoesProprias } from "./secoes.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 7;
+export const VERSAO_ANALISE = 8;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.
@@ -137,53 +138,126 @@ const CARGOS: Cargo[] = [
 ];
 const OUTROS = "Other";
 
+/** Vagas que entram só porque o departamento se chama "Security". */
+export const FORA_DE_CYBER = "Fora de cyber / TI geral";
+
+// Estes grupos servem para qualquer engenheiro ou gerente: exigem sinal de segurança.
+const GRUPOS_GENERICOS = new Set([
+  "Cloud, Infrastructure & Network Security",
+  "Security Management & Programs",
+  "Security Engineering",
+]);
+const SEGURANCA_NO_TITULO =
+  /\b(security|cyber\w*|appsec|infosec|soc|iam|grc|red team\w*|threats?|vulnerabilit(y|ies)|incident|detections?|offensive|penetration|safeguards?|misuse|abuse|fraud|cryptograph\w*|encryption)\b/;
+const TI_NO_TITULO =
+  /\b(it|av|audio ?visual|help ?desk|business (technology|systems|applications)|enterprise applications)\b/;
+const SEGURANCA_NO_TEXTO =
+  /\b(?:security|secure|threats?|vulnerabilit(?:y|ies)|attack(?:s|ers?)?|adversar(?:y|ies|ial)|malware|exploits?|incident response|encryption)\b/gi;
+const MENCOES_NAS_RESPONSABILIDADES = 2;
+const MENCOES_NO_ANUNCIO = 4;
+
+const contarMencoes = (texto: string, regra: RegExp) => texto.match(regra)?.length ?? 0;
+
+/** O escopo é de segurança? O nome do departamento sozinho não prova. */
+function escopoDeSeguranca(titulo: string, texto: string, faz: string[]): boolean {
+  if (SEGURANCA_NO_TITULO.test(titulo)) return true;
+  if (TI_NO_TITULO.test(titulo)) return false;
+  return (
+    contarMencoes(faz.join("\n"), SEGURANCA_NO_TEXTO) >= MENCOES_NAS_RESPONSABILIDADES ||
+    contarMencoes(texto, SEGURANCA_NO_TEXTO) >= MENCOES_NO_ANUNCIO
+  );
+}
+
 const grupoDe = (titulo: string) => {
   const texto = normalizar(titulo);
   return CARGOS.find((c) => c.titulo.test(texto));
 };
 
-export const cargoDe = (titulo: string): string => grupoDe(titulo)?.nome ?? OUTROS;
+export function cargoDe(titulo: string, texto = "", faz: string[] = []): string {
+  const grupo = grupoDe(titulo);
+  if (grupo && !GRUPOS_GENERICOS.has(grupo.nome)) return grupo.nome;
+  if (!escopoDeSeguranca(normalizar(titulo), texto, faz)) return FORA_DE_CYBER;
+  return grupo?.nome ?? OUTROS;
+}
 
-// Temas que surgiram com a IA generativa.
-const TEMA_NOVO_NO_TITULO =
-  /\b(ai|artificial intelligence|genai|llms?|ml|machine learning|agentic|agents?|models?|prompts?|frontier|safeguards?|misuse)\b/gi;
+// Temas que surgiram com a IA generativa, e por que mudam o trabalho de segurança.
+const TEMA_NOVO_NO_TITULO: [RegExp, string][] = [
+  [/\b(?:safeguards?|misuse)\b/gi, "o trabalho é impedir que o próprio modelo de IA seja usado para causar dano, algo que não existia na segurança clássica"],
+  [/\b(?:agentic|agents?)\b/gi, "é preciso proteger agentes de IA, que agem sozinhos e têm acesso a sistemas"],
+  [/\bprompts?\b/gi, "o ataque chega pelo texto enviado ao modelo, e não por uma falha comum de software"],
+  [/\b(?:models?|frontier|llms?)\b/gi, "o que se protege ou testa é o modelo de IA, e não só a rede e os sistemas"],
+  [/\b(?:ai|artificial intelligence|genai|ml|machine learning)\b/gi, "combina conhecimento de IA com segurança, uma mistura que só recentemente virou função própria"],
+];
 const TEMA_NOVO_NO_TEXTO =
   /\b(?:AI|LLM|ML|model|agent)[- ](?:security|safety|red[- ]team(?:ing)?)\b|\bprompt injections?\b|\bjailbreak(?:s|ing)?\b|\bmodel weights?\b|\badversarial (?:ML|machine learning)\b/gi;
+// Menos que isso é contexto: o tema precisa ser foco do trabalho.
+const FOCO_NAS_RESPONSABILIDADES = 2;
+const FOCO_NO_ANUNCIO = 3;
 
 const semRepeticao = (termos: string[]) => [
   ...new Map(termos.map((t) => [t.toLowerCase(), t])).values(),
 ];
 const entreAspas = (termos: string[]) => termos.slice(0, 3).map((t) => `“${t}”`).join(", ");
 
-/** Indício automático: o título pesa mais que o texto do anúncio. */
-export function carreiraDe(titulo: string, descricao: string): Analise["carreira"] {
-  const grupo = grupoDe(titulo);
-  const noTitulo = semRepeticao(titulo.match(TEMA_NOVO_NO_TITULO) ?? []);
-  const noTexto = semRepeticao(descricao.match(TEMA_NOVO_NO_TEXTO) ?? []);
+/** Indício automático, que pesa o título e o foco das responsabilidades. */
+export function carreiraDe(titulo: string, texto: string, faz: string[] = []): Analise["carreira"] {
+  const area = cargoDe(titulo, texto, faz);
+  const noTitulo = TEMA_NOVO_NO_TITULO.flatMap(([regra]) => titulo.match(regra) ?? []);
+  const mencoes = texto.match(TEMA_NOVO_NO_TEXTO) ?? [];
+  const nasTarefas = faz.join("\n").match(TEMA_NOVO_NO_TEXTO) ?? [];
+  const citados = entreAspas(semRepeticao(nasTarefas.length ? nasTarefas : mencoes));
+  const conhecida = area !== OUTROS && area !== FORA_DE_CYBER;
 
   if (noTitulo.length) {
-    const base = grupo ? `Parte de uma área conhecida (${grupo.nome}), mas o` : "O";
+    const porque = TEMA_NOVO_NO_TITULO.find(([regra]) => titulo.search(regra) >= 0)![1];
     return {
       tipo: "nova",
-      motivo: `${base} título traz ${entreAspas(noTitulo)}, tema ligado à IA, que só recentemente virou especialidade em cyber.`,
+      motivo:
+        `O título traz ${entreAspas(semRepeticao(noTitulo))}: ${porque}.` +
+        (conhecida ? ` A base ainda é uma área conhecida, ${area}.` : "") +
+        (mencoes.length ? ` O anúncio reforça isso ao citar ${citados}.` : ""),
     };
   }
-  if (!grupo) {
-    return noTexto.length
-      ? {
-          tipo: "nova",
-          motivo: `O título não corresponde às áreas tradicionais de cyber, e o anúncio cita ${entreAspas(noTexto)}.`,
-        }
-      : {
-          tipo: "indefinida",
-          motivo: "O título não corresponde às áreas tradicionais de cyber, e o anúncio não traz sinais claros de uma carreira nova.",
-        };
+  const foco = nasTarefas.length >= FOCO_NAS_RESPONSABILIDADES
+    ? `as responsabilidades citam ${citados} (${nasTarefas.length} menções)`
+    : mencoes.length >= FOCO_NO_ANUNCIO
+      ? `o anúncio cita ${citados} (${mencoes.length} menções)`
+      : null;
+  if (foco) {
+    return {
+      tipo: "nova",
+      motivo:
+        `O título parece comum, mas o foco do trabalho é novo: ${foco}.` +
+        (conhecida ? ` A base é uma área conhecida, ${area}, aplicada à proteção da IA.` : ""),
+    };
   }
-  const ressalva = noTexto.length ? ` O anúncio também cita ${entreAspas(noTexto)}, um tema mais novo.` : "";
-  return {
-    tipo: "tradicional",
-    motivo: `Área ${grupo.nome}: ${grupo.tradicao}.${ressalva}`,
-  };
+  const ressalva = mencoes.length
+    ? ` O anúncio cita ${citados} só de passagem (${mencoes.length === 1 ? "1 menção" : `${mencoes.length} menções`}), então não parece ser o foco.`
+    : " O anúncio não traz temas novos de IA.";
+  if (area === FORA_DE_CYBER) {
+    return {
+      tipo: "indefinida",
+      motivo: `Não parece ser uma vaga de cyber: está no departamento de segurança da empresa, mas o título e o anúncio não descrevem trabalho de segurança.${ressalva}`,
+    };
+  }
+  if (!conhecida) {
+    return {
+      tipo: "indefinida",
+      motivo: `O título não corresponde às áreas tradicionais de cyber.${ressalva}`,
+    };
+  }
+  const { tradicao } = CARGOS.find((c) => c.nome === area)!;
+  return { tipo: "tradicional", motivo: `Área ${area}: ${tradicao}.${ressalva}` };
+}
+
+/** Frase do anúncio que melhor mostra o porquê da classificação. */
+function trechoDe(tipo: Analise["carreira"]["tipo"], faz: string[]): string | null {
+  const longas = faz.filter((l) => l.length >= 35);
+  const comTema = longas.find((l) => l.search(TEMA_NOVO_NO_TEXTO) >= 0);
+  const deSeguranca = longas.find((l) => l.search(SEGURANCA_NO_TEXTO) >= 0);
+  const frase = (tipo === "nova" ? comTema : undefined) ?? deSeguranca ?? longas[0];
+  if (!frase) return null;
+  return frase.length <= 220 ? frase : `${frase.slice(0, 220).replace(/[\s,;:]+\S*$/, "")}…`;
 }
 
 /** Tempo de experiência pedido: o maior mínimo citado no texto (ex.: "5+ years"). */
@@ -195,10 +269,14 @@ export function anosDeExperiencia(texto: string): number | null {
   return anos.length ? Math.max(...anos) : null;
 }
 
-export function analisar(titulo: string, descricao: string): Analise {
+/** "bruto" ainda tem os títulos das seções, que saem com o texto institucional. */
+export function analisar(titulo: string, descricao: string, bruto = descricao): Analise {
+  const { faz } = secoesProprias(bruto, descricao);
+  const carreira = carreiraDe(titulo, descricao, faz);
   return {
-    cargo: cargoDe(titulo),
-    carreira: carreiraDe(titulo, descricao),
+    cargo: cargoDe(titulo, descricao, faz),
+    carreira,
+    trecho: trechoDe(carreira.tipo, faz),
     comDescricao: descricao.length > 0,
     skills: SKILLS.map(([nome, regra]): [string, number] => [
       nome,

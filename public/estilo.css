@@ -157,8 +157,8 @@ article.descartado { opacity: .65; }
 .rolagem th, .rolagem td { padding: .35rem .6rem; font-size: .8125rem; }
 .trechos { margin: 0; padding-left: 1.1rem; font-size: .9375rem; }
 .trechos li { margin: .35rem 0; overflow-wrap: break-word; }
-.cartao-cargo > ul { margin: 0; padding-left: 1.1rem; max-width: 70ch; }
-.cartao-cargo > ul li { margin: .25rem 0; }
+.cartao-cargo > ul:not(.etiquetas) { margin: 0; padding-left: 1.1rem; max-width: 70ch; }
+.cartao-cargo > ul:not(.etiquetas) li { margin: .25rem 0; }
 .cartao-cargo > p { max-width: 75ch; }
 .comparacao { max-width: 40rem; margin: .4rem 0 .8rem; font-size: .9375rem; }
 .comparacao th, .comparacao td { padding: .35rem .5rem .35rem 0; border-bottom: 1px solid var(--linha); text-align: left; vertical-align: top; }

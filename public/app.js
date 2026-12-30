@@ -280,86 +280,103 @@ function mostrarSkills() {
 
 const juntar = (itens) => new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(itens);
 
-function resumoDoCargo(vagas) {
-  const frases = [];
-  const atividades = contar(vagas, (a) => a.atividades.map((nome) => [nome, 1])).slice(0, 4);
-  if (atividades.length) {
-    frases.push(`Os anúncios falam principalmente em ${juntar(atividades.map(([nome]) => nome))}.`);
+const FORA_DE_CYBER = "Fora de cyber / TI geral";
+
+/** Uma linha por cargo da aba Vagas, sem separar por nível. */
+function agruparCargos(vagas) {
+  const grupos = new Map();
+  for (const v of vagas) {
+    const chave = simples(v.cargo).replace(/[^a-z0-9]+/g, " ").trim();
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(v);
   }
-  const anos = vagas.map((v) => v.analise.anos).filter((n) => n !== null).sort((a, b) => a - b);
-  if (anos.length) {
-    const [menor, maior] = [anos[0], anos.at(-1)];
-    const faixa =
-      menor === maior ? plural(menor, "ano", "anos") : `de ${menor} a ${plural(maior, "ano", "anos")}`;
-    frases.push(
-      `Experiência mínima pedida: ${faixa} (informada em ${anos.length} de ${plural(vagas.length, "anúncio", "anúncios")}).`,
-    );
-  } else {
-    frases.push("Os anúncios não informam anos mínimos de experiência.");
-  }
-  return frases.join(" ");
+  const maisComum = (lista) => {
+    const n = new Map();
+    for (const x of lista) n.set(x, (n.get(x) ?? 0) + 1);
+    return [...n].sort((x, y) => y[1] - x[1])[0][0];
+  };
+  return [...grupos.values()].map((lista) => {
+    const area = maisComum(lista.map((v) => v.analise.cargo));
+    const quantos = (tipo) => lista.filter((v) => v.analise.carreira.tipo === tipo).length;
+    // No empate, prevalece o alerta de carreira nova.
+    const tipo = ["nova", "tradicional", "indefinida"].sort((x, y) => quantos(y) - quantos(x))[0];
+    return { nome: maisComum(lista.map((v) => v.cargo)), area, tipo, lista, fora: area === FORA_DE_CYBER && tipo !== "nova" };
+  }).sort((x, y) => x.fora - y.fora || y.lista.length - x.lista.length || x.nome.localeCompare(y.nome));
 }
 
-/** Quantas vagas do grupo são de cada tipo de carreira, com os motivos encontrados. */
-function carreiraDoGrupo(vagas) {
-  const blocos = [elemento("h4", "Tradicional ou nova carreira?")];
-  for (const tipo of Object.keys(CARREIRAS)) {
-    const doTipo = vagas.filter((v) => v.analise.carreira.tipo === tipo);
-    if (!doTipo.length) continue;
-    const motivos = [...new Set(doTipo.map((v) => v.analise.carreira.motivo))];
-    const bloco = elemento("details", "", `carreira ${tipo}`);
-    const lista = elemento("ul");
-    lista.append(...motivos.map((m) => elemento("li", m)));
-    const [, um, varios] = CARREIRAS[tipo];
-    bloco.append(elemento("summary", `${plural(doTipo.length, um, varios)}: por quê?`), lista);
-    blocos.push(bloco);
+function porQueDoCargo({ tipo, lista }) {
+  const doTipo = lista.filter((v) => v.analise.carreira.tipo === tipo);
+  const motivos = [...new Set(doTipo.map((v) => v.analise.carreira.motivo))];
+  const blocos = [];
+  const p = elemento("p");
+  p.append(elemento("strong", "Por quê: "), motivos[0]);
+  blocos.push(p);
+  const outras = lista.length - doTipo.length;
+  if (outras) {
+    const outra = lista.find((v) => v.analise.carreira.tipo !== tipo).analise.carreira;
+    blocos.push(elemento("p", `As vagas não são iguais: ${doTipo.length} de ${lista.length} apontam para este julgamento. Em ${plural(outras, "outra", "outras")}, o resultado foi “${CARREIRAS[outra.tipo][0].toLowerCase()}”. ${outra.motivo}`, "nota"));
+  }
+  const prova = doTipo.find((v) => v.analise.trecho);
+  if (prova) {
+    const citacao = elemento("blockquote", `“${prova.analise.trecho}”`);
+    citacao.lang = "en";
+    blocos.push(citacao);
   }
   return blocos;
 }
 
+function cartaoDoCargo(c) {
+  const cartao = elemento("article", "", "cartao-cargo");
+  const topo = elemento("div", "", "topo-cargo");
+  topo.append(elemento("h4", c.nome), elemento("strong", plural(c.lista.length, "vaga", "vagas")));
+  const selos = elemento("p");
+  const classe = c.fora ? "sem" : { nova: "nova", tradicional: "tradicional", indefinida: "sem" }[c.tipo];
+  selos.append(
+    elemento("span", c.fora ? "Fora de cyber" : CARREIRAS[c.tipo][0], `selo escopo-${classe}`),
+    elemento("span", ` ${c.fora ? "TI geral" : `Cyber · ${c.area === "Other" ? "Outras áreas" : c.area}`}`, "nota"),
+  );
+  cartao.append(topo, selos, ...porQueDoCargo(c));
+
+  const atividades = contar(c.lista, (a) => a.atividades.map((nome) => [nome, 1])).slice(0, 4);
+  if (atividades.length) {
+    const p = elemento("p");
+    p.append(elemento("strong", "O que a pessoa faz: "), `${juntar(atividades.map(([nome]) => nome))}.`);
+    cartao.append(p);
+  }
+  const skills = contar(c.lista, (a) => a.skills).slice(0, 6);
+  if (skills.length) {
+    const ul = elemento("ul", "", "etiquetas");
+    ul.append(...skills.map(([nome, n]) => elemento("li", c.lista.length > 1 ? `${nome} · ${n}` : nome)));
+    cartao.append(ul);
+  }
+  const detalhes = elemento("details");
+  const titulos = elemento("ul");
+  titulos.append(...c.lista.map((v) => {
+    const li = elemento("li");
+    const link = elemento("a", `${v.titulo} (${v.empresa})`);
+    link.href = v.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    li.append(link);
+    if (v.locais.length) li.append(` · ${v.locais.join("; ")}`);
+    return li;
+  }));
+  detalhes.append(elemento("summary", c.lista.length > 1 ? "Ver as vagas" : "Ver a vaga"), titulos);
+  if (c.lista.length >= 3) detalhes.append(histograma(c.lista));
+  cartao.append(detalhes);
+  return cartao;
+}
+
 function mostrarCargos() {
-  const vagas = comTexto(visiveis);
-  $("nota-cargos").textContent = notaDeAnalise(vagas.length);
-  const grupos = Map.groupBy
-    ? Map.groupBy(vagas, (v) => v.analise.cargo)
-    : vagas.reduce((m, v) => m.set(v.analise.cargo, [...(m.get(v.analise.cargo) ?? []), v]), new Map());
-  const ordenados = [...grupos].sort(
-    ([a, x], [b, y]) => (a === "Other") - (b === "Other") || y.length - x.length || a.localeCompare(b, "pt-BR"),
-  );
-  $("cargos").replaceChildren(
-    ...ordenados.map(([cargo, lista]) => {
-      const bloco = elemento("article");
-      bloco.append(
-        elemento("h3", cargo),
-        elemento("p", plural(lista.length, "vaga", "vagas"), "nota"),
-        elemento("p", resumoDoCargo(lista)),
-        ...carreiraDoGrupo(lista),
-      );
-      const skills = contar(lista, (a) => a.skills).slice(0, 6);
-      if (skills.length) {
-        const ul = elemento("ul", "", "etiquetas");
-        ul.append(...skills.map(([nome, n]) => elemento("li", `${nome} · ${plural(n, "vaga", "vagas")}`)));
-        bloco.append(elemento("h4", "Skills mais citadas"), ul);
-      }
-      bloco.append(elemento("h4", "Vagas por mês de publicação"), histograma(lista));
-      const detalhes = elemento("details");
-      const titulos = elemento("ul");
-      titulos.append(
-        ...lista.map((v) => {
-          const li = elemento("li");
-          const link = elemento("a", `${v.titulo} (${v.empresa})`);
-          link.href = v.url;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          li.append(link);
-          return li;
-        }),
-      );
-      detalhes.append(elemento("summary", "Ver as vagas deste grupo"), titulos);
-      bloco.append(detalhes);
-      return bloco;
-    }),
-  );
+  // Sem descrição ainda dá para julgar pelo título: a lista segue a aba Vagas.
+  const vagas = visiveis.filter((v) => v.analise);
+  const cargos = agruparCargos(vagas);
+  const n = (tipo) => cargos.filter((c) => !c.fora && c.tipo === tipo).length;
+  const fora = cargos.filter((c) => c.fora).length;
+  $("nota-cargos").textContent = cargos.length
+    ? `${plural(vagas.length, "vaga", "vagas")} da aba Vagas em ${plural(cargos.length, "cargo", "cargos")}: ${plural(n("nova"), "possível nova carreira", "possíveis novas carreiras")}, ${plural(n("tradicional"), "tradicional", "tradicionais")}, ${plural(n("indefinida"), "indefinido", "indefinidos")} e ${fora} fora de cyber. Os filtros acima também valem aqui.`
+    : notaDeAnalise(0);
+  $("cargos").replaceChildren(...cargos.map(cartaoDoCargo));
 }
 
 function ranking(id, vagas, nomesDe) {

@@ -198,12 +198,12 @@ function trecho(texto: string, posicao: number): string {
   );
 }
 
-export function classificar(vaga: VagaColetada, texto: string): VagaClassificada {
+export function classificar(vaga: VagaColetada, texto: string, faz: string[] = []): VagaClassificada {
   const achada = familiaDe(vaga);
   const familia = achada?.[0] ?? null;
   const emergente =
     motivoDeNovaCarreira(vaga.titulo) !== null ||
-    (familia === CYBER && carreiraDe(vaga.titulo, texto).tipo === "nova");
+    (familia === CYBER && carreiraDe(vaga.titulo, texto, faz).tipo === "nova");
 
   // Em pesquisa de IA esses temas são o próprio trabalho, não uma novidade.
   const temas = familia === PESQUISA_IA ? [] : TEMAS.map(([nome, regra]) => {

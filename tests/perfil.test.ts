@@ -1,7 +1,8 @@
 // Anúncios fictícios, no formato usado pelas empresas.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ATIVIDADES_DO_RADAR, completarPerfis, secoes } from "../src/perfil.ts";
+import { ATIVIDADES_DO_RADAR, completarPerfis } from "../src/perfil.ts";
+import { secoes } from "../src/secoes.ts";
 import { classificar } from "../src/radar.ts";
 
 const ANUNCIO = `About the role

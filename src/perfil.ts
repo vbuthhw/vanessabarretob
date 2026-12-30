@@ -1,5 +1,6 @@
 // Lê, no próprio anúncio, o que a pessoa faz e o que a vaga exige.
 import { anosDeExperiencia } from "./analise.ts";
+import { secoesProprias } from "./secoes.ts";
 import type { VagaClassificada, VagaRadar } from "./radar.ts";
 
 /** Atividade em português, campo de trabalho e como ela aparece nos anúncios. */
@@ -30,33 +31,6 @@ export const ATIVIDADES_DO_RADAR: [string, string, RegExp][] = [
   ["criar conteúdo e campanhas", "comunicação", /\bcampaigns?\b|\bstorytelling\b|\bcontent (?:strategy|creation)\b|\bbrand\b|\bpress\b/i],
 ];
 
-type Secao = "faz" | "pede" | null;
-const FIM = /\b(?:benefits?|perks|compensation|salary|logistics|equal opportunity|how we.re different|come work with us|about (?:us|openai|anthropic|the company|the team|our team))\b/i;
-const PEDE = /\b(?:good fit|great fit|thrive|qualifications?|requirements?|who you are|you have|you bring|you.ll bring|looking for|strong candidates?|ideal candidate|nice to have|preferred|bonus|about you)\b/i;
-const FAZ = /\b(?:responsibilit(?:y|ies)|you will|you.ll|what you.ll do|what you will do|in this role|key duties|you might work on|representative projects)\b/i;
-
-/** Itens das seções de responsabilidades e de requisitos do anúncio. */
-export function secoes(texto: string): { faz: string[]; pede: string[] } {
-  const achado = { faz: [] as string[], pede: [] as string[] };
-  let atual: Secao = null;
-  for (const bruta of texto.split("\n")) {
-    const linha = bruta.replace(/^[\s•·*–-]+/, "").trim();
-    if (!linha) continue;
-    const doisPontos = /:$/.test(linha) && linha.length <= 140;
-    const curta = linha.length <= 60 && !/[.;,]$/.test(linha);
-    if (doisPontos || curta) {
-      const nova: Secao | undefined = FIM.test(linha) ? null : PEDE.test(linha) ? "pede" : FAZ.test(linha) ? "faz" : undefined;
-      // Sem os dois pontos, só vale como título se mudar de seção.
-      if (nova !== undefined && (doisPontos || nova !== atual)) {
-        atual = nova;
-        continue;
-      }
-    }
-    if (atual) achado[atual].push(linha);
-  }
-  return achado;
-}
-
 const COMUNS = new Set(
   "about above across also and any are being both build building can could each ensure from have help into including like more most must need other our over role should some strong such team teams than that the their them these they this through using very well what when where which while will with within without work working would your experience ability years".split(" "),
 );
@@ -75,13 +49,10 @@ export function completarPerfis(
   itens: { vaga: VagaClassificada; bruto: string; limpo: string }[],
 ): VagaRadar[] {
   const lidos = itens.map((i) => {
-    // Só valem itens que não são texto institucional repetido.
-    const proprios = new Set(i.limpo.split("\n").map((l) => l.replace(/^[\s•·*–-]+/, "").trim()));
-    const s = secoes(i.bruto);
+    const s = secoesProprias(i.bruto, i.limpo);
     return {
       ...i,
-      faz: s.faz.filter((l) => proprios.has(l)),
-      pede: s.pede.filter((l) => proprios.has(l)),
+      ...s,
       termos: palavras(i.limpo),
     };
   });

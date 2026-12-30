@@ -1,7 +1,8 @@
 // Todos os dados destes testes são fictícios; nada daqui vai para o site.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { analisar, cargoDe, carreiraDe, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
+import { tituloSemNivel } from "../src/cargos.ts";
+import { analisar, cargoDe, carreiraDe, FORA_DE_CYBER, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
 import { ehVagaDeCyber } from "../src/filtro.ts";
 import { aplicarColeta, estadoVazio, registrarFalha } from "../src/historico.ts";
 import { conferirLinks } from "../src/links.ts";
@@ -102,7 +103,7 @@ test("agrupa cargos pelo título", () => {
   assert.equal(cargoDe("Red-Team Lead"), "Offensive Security");
   assert.equal(cargoDe("Security Compliance Manager"), "Governance, Risk & Compliance");
   assert.equal(cargoDe("Security Engineer"), "Security Engineering");
-  assert.equal(cargoDe("Recruiter"), "Other");
+  assert.equal(cargoDe("Security Specialist"), "Other");
 });
 
 test("limpa o HTML e tira o texto institucional", () => {
@@ -118,11 +119,10 @@ test("limpa o HTML e tira o texto institucional", () => {
 test("separa carreira tradicional de possível nova carreira e explica", () => {
   const nova = carreiraDe("AI Red Team Engineer", "");
   assert.equal(nova.tipo, "nova");
-  assert.match(nova.motivo, /Offensive Security.*“AI”/);
+  assert.match(nova.motivo, /“AI”.*Offensive Security/);
   const tradicional = carreiraDe("Threat Modeling and Incident Response Lead", "Work on prompt injection.");
   assert.equal(tradicional.tipo, "tradicional");
   assert.match(tradicional.motivo, /“prompt injection”/);
-  assert.equal(carreiraDe("Security Specialist", "LLM security").tipo, "nova");
   assert.equal(carreiraDe("Security Specialist", "").tipo, "indefinida");
 });
 
@@ -145,4 +145,41 @@ test("confere links: redirecionamento sem o código da vaga e proteção contra 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("departamento de segurança não transforma TI geral em cyber", () => {
+  for (const titulo of [
+    "IT Support Engineer", "AV Engineer", "Software Engineer, Business Technology", "IT Systems Engineer, M&A",
+  ]) {
+    const a = analisar(titulo, "Keep laptops secure and follow security rules. Report security issues. Security first.");
+    assert.equal(a.cargo, FORA_DE_CYBER, titulo);
+    assert.notEqual(a.carreira.tipo, "tradicional", titulo);
+    assert.match(a.carreira.motivo, /Não parece ser uma vaga de cyber/);
+  }
+  assert.equal(cargoDe("IT Security Engineer"), "Security Engineering");
+  const deSeguranca = "Responsibilities:\nBuild defenses against attackers across our fleet\nFix vulnerabilities in core services";
+  assert.equal(analisar("Software Engineer, Platform", deSeguranca).cargo, "Cloud, Infrastructure & Network Security");
+});
+
+test("o foco do trabalho pesa mais que o título, e o motivo diz qual regra decidiu", () => {
+  for (const tema of ["prompt injection", "agent security", "AI security", "jailbreaks", "model weights", "AI safety"]) {
+    const a = analisar(
+      "Security Engineer, Detection",
+      `Responsibilities:\nLead our work on ${tema} across products\nBuild tools for ${tema} at scale every day`,
+    );
+    assert.equal(a.carreira.tipo, "nova", tema);
+    assert.match(a.carreira.motivo, /responsabilidades citam .*2 menções/);
+    assert.match(a.trecho!, new RegExp(tema));
+  }
+  const passagem = analisar("Security Engineer, Detection", "Responsibilities:\nInvestigate alerts and incidents in our cloud\nAbout us:\nWe care about AI safety.");
+  assert.equal(passagem.carreira.tipo, "tradicional");
+  assert.match(passagem.carreira.motivo, /de passagem \(1 menção\)/);
+});
+
+test("lista o cargo como no título, sem nível nem local", () => {
+  assert.equal(tituloSemNivel("Senior Applied AI Architect, Cyber"), "Applied AI Architect, Cyber");
+  assert.equal(tituloSemNivel("Applied AI Architect, Cyber (London)", ["London, UK"]), "Applied AI Architect, Cyber");
+  assert.equal(tituloSemNivel("Staff / Senior Security Engineer - Remote", ["Remote"]), "Security Engineer");
+  assert.equal(tituloSemNivel("Security Engineer (Red Team)"), "Security Engineer, Red Team");
+  assert.equal(tituloSemNivel("Manager, Threat Intelligence"), "Manager, Threat Intelligence");
 });

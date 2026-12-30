@@ -1,5 +1,6 @@
 import type { Empresa, EstadoEmpresa, Vaga } from "./tipos.ts";
 import { VERSAO_ANALISE } from "./analise.ts";
+import { tituloSemNivel } from "./cargos.ts";
 
 const HORA = 3_600_000;
 const DIAS_COMO_NOVA = 7;
@@ -41,6 +42,7 @@ export function montarPainel(
     Object.values(estado.vagas).map((v) => ({
       empresa: empresa.nome,
       titulo: v.titulo,
+      cargo: tituloSemNivel(v.titulo, v.locais),
       area: v.area,
       locais: v.locais,
       url: v.url,

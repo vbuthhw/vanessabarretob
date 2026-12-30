@@ -53,13 +53,13 @@ export function aplicarColeta(
   }
   // O texto institucional é identificado comparando TODAS as vagas da empresa.
   const textos = semTextoInstitucional(coletadas.map((v) => v.descricao));
-  for (const [i, { descricao: _, ...vaga }] of coletadas.entries()) {
+  for (const [i, { descricao, ...vaga }] of coletadas.entries()) {
     if (!ehVagaDeCyber(vaga)) continue;
     const antiga = estado.vagas[vaga.id];
     const linkInvalido = links.invalidos.has(vaga.id);
     vagas[vaga.id] = {
       ...vaga,
-      analise: analisar(vaga.titulo, textos[i] ?? ""),
+      analise: analisar(vaga.titulo, textos[i] ?? "", descricao),
       status: linkInvalido ? "fechada" : "aberta",
       fechadaEm: linkInvalido ? (antiga?.fechadaEm ?? agora) : null,
       linkInvalido,

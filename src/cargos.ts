@@ -34,6 +34,19 @@ export function nomeDoCargo(titulo: string): string {
     .replace(/\s+/g, " ");
 }
 
+/** Título como na vaga, só sem nível e sem local: "Applied AI Architect, Cyber". */
+export function tituloSemNivel(titulo: string, locais: string[] = []): string {
+  const lugares = new Set(locais.flatMap((l) => [l, ...l.split(/[,(|]/)]).map((l) => l.trim().toLowerCase()));
+  const partes = titulo
+    .replace(/\[[^\]]*\]/g, " ")
+    .split(/\s*[,|:;–—()]\s*|\s+-\s+|\s+\/\s+/)
+    .map(semNivel)
+    .filter(Boolean);
+  const [base, ...resto] = partes.filter((p, i) => partes.length === 1 || !NIVEL.test(`${p} `) || (i === 0 && GENERICO.test(p)));
+  if (!base) return titulo.trim();
+  return [base, ...resto.filter((p) => !lugares.has(p.toLowerCase()) && !/^remote\b/i.test(p))].join(", ");
+}
+
 // Funções que surgiram ou ganharam forma própria com a IA generativa, e por quê.
 const NOVAS: [RegExp, string][] = [
   [/\bprompt engineer\w*|\bagent prompts?\b/i, "o trabalho central é escrever e testar instruções para modelos de IA, algo que só existe por causa deles"],

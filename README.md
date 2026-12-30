@@ -14,6 +14,7 @@ Site em português que coleta todos os dias vagas de cybersecurity e guarda o hi
 - `src/historico.ts`: regras de vaga nova e fechada. Uma coleta que falha não fecha vagas.
 - `src/analise.ts`: lista de skills, grupos de cargos e regras do resumo. Ao mudar, aumente `VERSAO_ANALISE`.
 - `src/perfil.ts`: o que cada vaga faz e exige, tirado do texto do anúncio.
+- `src/secoes.ts`: separa responsabilidades e requisitos do anúncio.
 - `src/cargos.ts`: nome do cargo sem nível e motivos de alerta de nova carreira.
 - `src/radar.ts`: aba Radar de carreiras (famílias, O*NET, temas novos e retratos semanais), sem IA.
 - `src/empresas.ts`: lista de empresas.

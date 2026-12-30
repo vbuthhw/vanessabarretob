@@ -15,6 +15,8 @@ export interface VagaColetada {
 export interface Analise {
   cargo: string;
   carreira: { tipo: "tradicional" | "nova" | "indefinida"; motivo: string };
+  /** Frase original do anúncio que mostra o trabalho. */
+  trecho?: string | null;
   comDescricao: boolean;
   /** Skill e quantas vezes ela é mencionada. */
   skills: [string, number][];
