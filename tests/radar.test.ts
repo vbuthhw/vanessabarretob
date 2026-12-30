@@ -78,6 +78,13 @@ test("junta cargos pelo nome, sem nível nem especialidade", () => {
   ] as const) assert.equal(nomeDoCargo(titulo), cargo, titulo);
 });
 
+test("arquitetos de IA são comparados com quem projeta soluções, não com segurança", () => {
+  assert.equal(c("Applied AI Architect, Industries").onet, c("Solutions Architect").onet);
+  assert.equal(c("Applied AI Architect").familia, "Sales & Partnerships");
+  assert.equal(c("Data Center Architect").familia, "Hardware & Data Centers");
+  assert.equal(c("Security Architect").familia, "Cybersecurity");
+});
+
 test("nova carreira vem com motivo ligado ao nome do cargo", () => {
   assert.match(c("Forward Deployed Engineer, Tokyo").motivoNova!, /cliente/);
   // A especialidade é nova, mas o cargo continua sendo o mesmo.

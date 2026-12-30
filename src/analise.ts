@@ -2,7 +2,7 @@ import type { Analise } from "./tipos.ts";
 import { normalizar } from "./filtro.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 6;
+export const VERSAO_ANALISE = 7;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.

@@ -1,7 +1,7 @@
 // Anúncios fictícios, no formato usado pelas empresas.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completarPerfis, secoes } from "../src/perfil.ts";
+import { ATIVIDADES_DO_RADAR, completarPerfis, secoes } from "../src/perfil.ts";
 import { classificar } from "../src/radar.ts";
 
 const ANUNCIO = `About the role
@@ -23,6 +23,14 @@ test("separa responsabilidades, requisitos e o resto", () => {
   assert.deepEqual(secoes("Responsibilities:\nBuild things\nRequirements\nExperience with Python\nGood judgement"), {
     faz: ["Build things"], pede: ["Experience with Python", "Good judgement"],
   });
+});
+
+test("não confunde o cliente avaliando o produto com medir modelos, nem boas práticas com ensino", () => {
+  const de = (nome: string) => ATIVIDADES_DO_RADAR.find(([n]) => n === nome)![2];
+  const evals = de("medir a qualidade dos modelos (evals)");
+  assert.ok(!evals.test("Guide customers from discovery to initial evaluation through deployment"));
+  assert.ok(evals.test("Build evaluation frameworks") && evals.test("Evaluate the performance of models") && evals.test("Design evals"));
+  assert.ok(!de("ensinar pessoas e produzir guias").test("Follow engineering best practices"));
 });
 
 test("cargos novos diferentes recebem perfis diferentes, com texto do anúncio", () => {

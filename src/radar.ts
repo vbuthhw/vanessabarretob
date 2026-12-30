@@ -109,7 +109,7 @@ const FAMILIAS: [string, RegExp, string | null][] = [
   ["People & Recruiting", /\b(recruit\w*|sourcer|talent|people|human resources|hr|compensation|benefits)\b/, "13-1071.00"],
   ["Finance & Accounting", /\b(account(ant|ing)|audit\w*|tax|payroll|controller)\b/, "13-2011.00"],
   ["Finance & Accounting", /\b(finance|financial|treasury|fp a|investor)\b/, "13-2051.00"],
-  ["Sales & Partnerships", /\b((solutions?|sales) (engineer\w*|architect\w*|consultant))\b/, "41-9031.00"],
+  ["Sales & Partnerships", /\b((solutions?|sales) (engineer\w*|architect\w*|consultant)|ai architect\w*)\b/, "41-9031.00"],
   ["Sales & Partnerships", /\b(account (executive|director|manager)|sales|business development|partnerships?|partner (manager|lead)|gtm|go to market)\b/, "41-4011.00"],
   ["Customer Support & Success", /\b(support (engineer|specialist)|technical support|it support|help ?desk)\b/, "15-1232.00"],
   ["Customer Support & Success", /\b(customer|support)\b/, null],
@@ -123,6 +123,7 @@ const FAMILIAS: [string, RegExp, string | null][] = [
   ["Engineering Management", /\b(engineering manager|(head|director|vp) of engineering|manager (of )?engineering)\b/, "11-3021.00"],
   ["Infrastructure & Systems", /\b(infrastructure|site reliability|sre|systems? engineer\w*|network|devops|platform engineer\w*|cloud)\b/, "15-1299.08"],
   ["Software Engineering", /\b(software|developer|engineer\w*|full ?stack|back ?end|front ?end|member of technical staff)\b/, "15-1252.00"],
+  ["Infrastructure & Systems", /\barchitect\w*\b/, "15-1299.08"],
   ["Operations & Administration", /\b(executive (business partner|assistant)|administrative|office (manager|coordinator))\b/, "43-6011.00"],
   ["Operations & Administration", /\b(operations|strategy|chief of staff|business analyst)\b/, "13-1111.00"],
 ];
