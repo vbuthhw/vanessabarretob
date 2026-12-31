@@ -40,6 +40,8 @@ async function coletarRadar(
   console.log(`${empresa.nome}: radar com ${abertas.length} vagas`);
 }
 
+/** Aumentar quando um coletor for corrigido: quem falhou tenta de novo na próxima visita. */
+export const VERSAO_COLETOR = 2;
 const DESCARTADAS_GUARDADAS = 5000;
 
 function contextoDe(estado: EstadoEmpresa, radar: EstadoRadar | null): ContextoDaColeta {
@@ -59,7 +61,7 @@ function contextoDe(estado: EstadoEmpresa, radar: EstadoRadar | null): ContextoD
 export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   const estado = await lerEstado(empresa.id);
   const agora = new Date().toISOString();
-  await gravarEstado(empresa.id, { ...estado, ultimaTentativa: agora, emAndamento: true });
+  await gravarEstado(empresa.id, { ...estado, ultimaTentativa: agora, emAndamento: true, versaoColetor: VERSAO_COLETOR });
 
   let novo;
   let coletadas: VagaColetada[] = [];
@@ -78,6 +80,7 @@ export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   }
   // Mesmo numa falha, o que já foi descartado não precisa ser aberto de novo.
   novo.descartadas = [...contexto.descartadas].slice(-DESCARTADAS_GUARDADAS);
+  novo.versaoColetor = VERSAO_COLETOR;
   novo.versaoDescarte = VERSAO_ANALISE;
   await gravarEstado(empresa.id, novo);
 

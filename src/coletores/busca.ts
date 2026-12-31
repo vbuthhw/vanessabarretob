@@ -35,7 +35,8 @@ export async function coletarPorBusca(fonte: Fonte, contexto: ContextoDaColeta, 
         if (serve && !contexto.descartadas.has(vaga.id) && !achadas.has(vaga.id)) achadas.set(vaga.id, vaga);
       }
     } catch (erro) {
-      // Bloqueio ou proibição: não insiste com os outros termos.
+      // Bloqueio ou limite: não insiste com os outros termos, mas aproveita o que já veio.
+      if (erro instanceof ErroHttp && encontradas) break;
       if (erro instanceof ErroHttp || ++falhas === termos.length) throw erro;
     }
     await esperar(pausa);
@@ -70,7 +71,7 @@ export async function coletarPorBusca(fonte: Fonte, contexto: ContextoDaColeta, 
         if (completa && ehVagaDeCyber({ titulo: completa.titulo, area: "" })) resultado.push(completa);
         else contexto.descartadas.add(vaga.id);
       } catch (erro) {
-        falhasSeguidas++;
+        falhasSeguidas = erro instanceof ErroHttp && erro.status === 429 ? FALHAS_PARA_PARAR : falhasSeguidas + 1;
         ultimaFalha = erro;
         // Sem resposta clara: a vaga fica, e a leitura é tentada na próxima coleta.
         if (sumiu || !fonte.tituloNoDetalhe) resultado.push(semDetalhe);

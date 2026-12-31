@@ -43,6 +43,25 @@ function locaisDe(vaga: Record<string, unknown>): string[] {
   }));
 }
 
+/** null se a vaga fechou. "semTitulo": só confia nos dados estruturados. */
+export async function lerPaginaDaVaga(vaga: VagaColetada, semTitulo = false): Promise<VagaColetada | null> {
+  const html = await lerTextoOuNulo(vaga.url);
+  if (html === null) return null;
+  const texto = limpar(html);
+  if (ENCERRADA.test(texto)) return null;
+  const v = vagaEstruturada(html);
+  if (v && typeof v.title === "string" && typeof v.description === "string") {
+    if (typeof v.validThrough === "string" && Date.parse(v.validThrough) < Date.now()) return null;
+    return {
+      ...vaga, titulo: textoDoHtml(v.title), locais: locaisDe(v),
+      publicadaEm: dataOuNula(v.datePosted), descricao: textoDoHtml(v.description),
+    };
+  }
+  const titulo = textoDoHtml(/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "").replace(/\n+/g, " ");
+  if (!titulo || semTitulo) throw new ErroHttp("Formato inesperado: vaga sem título", 0);
+  return { ...vaga, titulo, descricao: texto };
+}
+
 export function paginas({ origem, padrao, listas = [], mapas = [], semTitulo = false }: Opcoes): Fonte {
   const enderecos = async (): Promise<Set<string>> => {
     const achados = new Set<string>();
@@ -91,22 +110,6 @@ export function paginas({ origem, padrao, listas = [], mapas = [], semTitulo = f
       }
       return [...vagas.values()];
     },
-    async detalhar(vaga) {
-      const html = await lerTextoOuNulo(vaga.url);
-      if (html === null) return null;
-      const texto = limpar(html);
-      if (ENCERRADA.test(texto)) return null;
-      const v = vagaEstruturada(html);
-      if (v && typeof v.title === "string" && typeof v.description === "string") {
-        if (typeof v.validThrough === "string" && Date.parse(v.validThrough) < Date.now()) return null;
-        return {
-          ...vaga, titulo: textoDoHtml(v.title), locais: locaisDe(v),
-          publicadaEm: dataOuNula(v.datePosted), descricao: textoDoHtml(v.description),
-        };
-      }
-      const titulo = textoDoHtml(/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "").replace(/\n+/g, " ");
-      if (!titulo || semTitulo) throw new ErroHttp("Formato inesperado: vaga sem título", 0);
-      return { ...vaga, titulo, descricao: texto };
-    },
+    detalhar: (vaga) => lerPaginaDaVaga(vaga, semTitulo),
   };
 }

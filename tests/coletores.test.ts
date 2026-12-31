@@ -4,11 +4,13 @@ import { afterEach, test } from "node:test";
 import { amazon } from "../src/coletores/amazon.ts";
 import { apple } from "../src/coletores/apple.ts";
 import { coletarPorBusca, type Fonte } from "../src/coletores/busca.ts";
+import { bankOfAmerica } from "../src/coletores/bankofamerica.ts";
 import { eightfold } from "../src/coletores/eightfold.ts";
 import { oracle } from "../src/coletores/oracle.ts";
 import { paginas } from "../src/coletores/paginas.ts";
 import { workday } from "../src/coletores/workday.ts";
 import { EMPRESAS } from "../src/empresas.ts";
+import { ErroHttp, irDevagar, lerJson } from "../src/http.ts";
 import { ehVagaDeCyber } from "../src/filtro.ts";
 import { nomeDoCargo } from "../src/cargos.ts";
 import { lerRobots, podeAcessar } from "../src/robos.ts";
@@ -176,7 +178,7 @@ test("sites próprios: acha pelo mapa do site e lê a página", async () => {
   assert.deepEqual([...c2.descartadas], ["2"]);
 });
 
-test("endereços reais dos bancos franceses são reconhecidos, e os títulos em francês também", () => {
+test("endereços reais e títulos em francês são reconhecidos", () => {
   for (const titulo of ["Ingénieur sécurité H/F", "ingenieur securite hf reference 2026 115841", "Ingénieur SecOps H/F", "Expert en cybersécurité (H/F)", "STAGE - Cybersécurité H/F"]) {
     assert.ok(ehVagaDeCyber({ titulo, area: "" }), titulo);
   }
@@ -186,7 +188,39 @@ test("endereços reais dos bancos franceses são reconhecidos, e os títulos em 
   assert.doesNotMatch(nomeDoCargo("Ingénieur sécurité H/F"), /H\/F/);
 });
 
-test("as 17 empresas estão na lista, cada uma com setor", () => {
-  assert.equal(new Set(EMPRESAS.map((e) => e.id)).size, 17);
-  assert.equal(EMPRESAS.filter((e) => e.setor === "Bancos").length, 11);
+test("as 13 empresas estão na lista, cada uma com setor", () => {
+  assert.equal(new Set(EMPRESAS.map((e) => e.id)).size, 13);
+  assert.equal(EMPRESAS.filter((e) => e.setor === "Bancos").length, 7);
+});
+
+test("Bank of America: lista do próprio site e descrição na página da vaga", async () => {
+  simular((u) => {
+    if (u.pathname === "/services/jobssearchservlet") return { totalMatches: 2, jobsList: [
+      { jobRequisitionId: "26001", postingTitle: "Cyber Threat Hunter &amp; Analyst", city: "Charlotte", state: "North Carolina", country: "United States", postedDate: "12/05/2026", jcrURL: "/en-us/job-detail/26001/x" },
+      { jobRequisitionId: "26002", postingTitle: "Teller", jcrURL: "/en-us/job-detail/26002/y" },
+    ] };
+    if (u.pathname === "/en-us/job-detail/26001/x") return `<script type="application/ld+json">{"@type":"JobPosting","title":"x","description":"<p>Splunk</p>"}</script>`;
+    return undefined;
+  });
+  const [v, ...resto] = await coletar(bankOfAmerica);
+  assert.equal(resto.length, 0);
+  assert.deepEqual([v?.titulo, v?.locais, v?.descricao, v?.publicadaEm], ["Cyber Threat Hunter & Analyst", ["Charlotte, North Carolina, United States"], "Splunk", "2026-12-05T00:00:00.000Z"]);
+});
+
+test("limite de acessos no meio da busca aproveita o que já veio", async () => {
+  const v: VagaColetada = { id: "1", titulo: "SOC Analyst", area: "", locais: [], url: "https://x.invalid/1", publicadaEm: null, descricao: "texto" };
+  const buscas: string[] = [];
+  const r = await coletar({
+    termos: ["a", "b", "c"], detalhar: async () => null,
+    buscar: async (t) => { buscas.push(t); if (t === "b") throw new ErroHttp("limite", 429); return [v]; },
+  });
+  assert.deepEqual([r.length, buscas], [1, ["a", "b"]]);
+});
+
+test("respeita o intervalo entre acessos ao mesmo site", async () => {
+  simular((u) => (u.pathname === "/robots.txt" ? undefined : { ok: true }));
+  irDevagar("lento.invalid", 60);
+  const inicio = Date.now();
+  await Promise.all([1, 2, 3].map((n) => lerJson(`https://lento.invalid/${n}`)));
+  assert.ok(Date.now() - inicio >= 110);
 });

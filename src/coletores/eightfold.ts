@@ -1,12 +1,13 @@
 import type { VagaColetada } from "../tipos.ts";
 import { textoDoHtml } from "../analise.ts";
-import { comoObjeto, ErroHttp, lerJson, lerJsonOuNulo, semRepetir } from "../http.ts";
+import { comoObjeto, ErroHttp, irDevagar, lerJson, lerJsonOuNulo, semRepetir } from "../http.ts";
 import type { Fonte } from "./busca.ts";
 
 const PAGINAS = 5; // de 10 vagas
 
 /** Site de vagas do Eightfold: tenta o formato atual e depois o anterior. */
-export function eightfold(host: string, dominio: string): Fonte {
+export function eightfold(host: string, dominio: string, opcoes: { intervalo?: number; termos?: string[] } = {}): Fonte {
+  if (opcoes.intervalo) irDevagar(host, opcoes.intervalo);
   const d = `domain=${dominio}`;
   let antigo = false;
   const pagina = async (termo: string, inicio: number): Promise<unknown[]> => {
@@ -26,6 +27,7 @@ export function eightfold(host: string, dominio: string): Fonte {
     return positions;
   };
   return {
+    termos: opcoes.termos,
     async buscar(termo) {
       const vagas: VagaColetada[] = [];
       for (let p = 0; p < PAGINAS; p++) {

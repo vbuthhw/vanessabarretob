@@ -10,18 +10,19 @@ import agendador from "../netlify/functions/agendador.mts";
 import coletar from "../netlify/functions/coletar.mts";
 import radar from "../netlify/functions/radar.mts";
 import vagas from "../netlify/functions/vagas.mts";
+import { relogio } from "../src/http.ts";
 import type { Painel } from "../src/painel.ts";
 
+relogio.fator = 0;
 const site = "https://site.invalid";
 const fetchReal = globalThis.fetch;
 let servidor: BlobsServer;
 let pasta: string;
 let greenhouse: () => Response;
 let ashby: () => Response;
-// O endereço próprio do Nubank nunca é aberto: o acesso a ele faria o teste falhar.
-const nubank = () => Response.json({ meta: { total: 1 }, jobs: [{
-  id: 77, title: "Analista de Segurança da Informação Pleno", absolute_url: "https://nubank.invalid/vaga?gh_jid=77",
-  location: { name: "São Paulo" }, departments: [{ name: "InfoSec" }], content: "&lt;p&gt;Resposta a incidentes&lt;/p&gt;",
+const nubank = () => Response.json({ jobs: [{
+  id: "77", title: "Analista de Segurança da Informação Pleno", isListed: true, jobUrl: "https://exemplo.invalid/nubank/77",
+  location: "São Paulo", department: "InfoSec", descriptionHtml: "<p>Resposta a incidentes</p>",
 }] });
 let bloquearInicio = false;
 let anunciosAbertos = 0;
@@ -39,10 +40,8 @@ before(async () => {
   globalThis.fetch = async (entrada, opcoes) => {
     const destino = new URL(entrada instanceof Request ? entrada.url : String(entrada));
     if (destino.hostname === "localhost") return fetchReal(entrada, opcoes);
-    if (destino.hostname === "boards-api.greenhouse.io") {
-      return destino.pathname.includes("/nubank/") ? nubank() : greenhouse();
-    }
-    if (destino.hostname === "barclays.wd3.myworkdayjobs.com") {
+    if (destino.hostname === "boards-api.greenhouse.io") return greenhouse();
+    if (destino.hostname === "capitalone.wd12.myworkdayjobs.com") {
       if (destino.pathname.endsWith("/jobs")) {
         return Response.json({ total: 1, jobPostings: [{ title: "Cyber Analyst", externalPath: "/job/x/Cyber-Analyst_JR-1" }] });
       }
@@ -50,8 +49,7 @@ before(async () => {
       anunciosAbertos++;
       return Response.json({ jobPostingInfo: { title: "Cyber Analyst", jobDescription: "<p>Python</p>", location: "Londres" } });
     }
-    if (destino.hostname === "job-boards.greenhouse.io") return new Response("ok");
-    if (destino.hostname === "api.ashbyhq.com") return ashby();
+    if (destino.hostname === "api.ashbyhq.com") return destino.pathname.endsWith("/nubank") ? nubank() : ashby();
     if (destino.hostname === "exemplo.invalid") return paginaDaVaga(destino);
     if (destino.origin === site) {
       if (bloquearInicio) return new Response(null, { status: 401 });
@@ -59,7 +57,6 @@ before(async () => {
       await coletar(new Request(destino, opcoes), { params: { empresa } } as unknown as Context);
       return new Response(null, { status: 202 });
     }
-    if (destino.hostname === "nubank.invalid") throw new Error(`Acesso inesperado: ${destino}`);
     return new Response("", { status: 404 });
   };
 });
@@ -99,11 +96,11 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   let p = await painel();
   assert.equal(p.vagas.length, 5);
   const doNubank = p.vagas.find((v) => v.empresa === "Nubank");
-  assert.equal(doNubank?.url, "https://job-boards.greenhouse.io/nubank/jobs/77");
+  assert.equal(doNubank?.url, "https://exemplo.invalid/nubank/77");
   assert.equal(doNubank?.cargo, "Analista de Segurança da Informação");
   assert.ok(p.empresas.slice(0, 3).every((e) => e.falha === null));
-  assert.equal(p.empresas.length, 17);
-  assert.match(p.empresas.find((e) => e.nome === "Capital One")?.falha ?? "", /HTTP 404/);
+  assert.equal(p.empresas.length, 13);
+  assert.match(p.empresas.find((e) => e.nome === "Wells Fargo")?.falha ?? "", /HTTP 404/);
   assert.ok(p.vagas.every((v) => !v.nova));
   assert.deepEqual(p.vagas.find((v) => v.empresa === "OpenAI")?.locais, ["Cidade C", "Cidade D"]);
   assert.deepEqual(p.vagas.find((v) => v.empresa === "Anthropic")?.locais, ["Cidade A", "Cidade B"]);
@@ -115,10 +112,10 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   // A mesma coleta alimenta o radar, com todas as áreas.
   const r = (await (await radar()).json()) as { completo: boolean; todas: { nome: string; falha: string | null }[]; empresas: { nome: string; vagas: { skills: string[] }[] }[] };
   assert.equal(r.completo, true);
-  // Barclays devolve só cyber e também entra; as que falharam ficam na lista com o motivo.
-  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2], ["Nubank", 1], ["Barclays", 1]]);
-  assert.equal(r.todas.length, 17);
-  assert.match(r.todas.find((e) => e.nome === "Capital One")?.falha ?? "", /HTTP 404/);
+  // Capital One devolve só cyber e também entra; as que falharam ficam na lista com o motivo.
+  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2], ["Nubank", 1], ["Capital One", 1]]);
+  assert.equal(r.todas.length, 13);
+  assert.match(r.todas.find((e) => e.nome === "Wells Fargo")?.falha ?? "", /HTTP 404/);
   assert.deepEqual(r.empresas.at(-1)?.vagas[0]?.skills, ["Python"]);
   // No dia seguinte o anúncio não é aberto de novo, e o radar mantém a leitura.
   const abertos = anunciosAbertos;

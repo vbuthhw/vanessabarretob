@@ -65,6 +65,8 @@ export interface EstadoEmpresa {
   versaoAnalise?: number;
   /** Vagas já abertas que não são de cyber, com as regras de versaoDescarte. */
   descartadas?: string[];
+  /** Versão dos coletores na última tentativa. */
+  versaoColetor?: number;
   versaoDescarte?: number;
   vagas: Record<string, Vaga>;
 }

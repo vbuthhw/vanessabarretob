@@ -12,7 +12,30 @@ export class ErroHttp extends Error {
   }
 }
 
-export const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Só os testes mudam, para não esperar de verdade. */
+export const relogio = { fator: 1 };
+export const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms * relogio.fator));
+
+const ritmos = new Map<string, { livreEm: number; intervalo: number }>();
+
+/** Intervalo mínimo entre dois acessos ao mesmo site. */
+export function irDevagar(host: string, intervalo: number): void {
+  const ritmo = ritmos.get(host);
+  if (ritmo) ritmo.intervalo = Math.max(ritmo.intervalo, intervalo);
+  else ritmos.set(host, { livreEm: 0, intervalo });
+}
+
+async function esperarAVez(host: string): Promise<void> {
+  const ritmo = ritmos.get(host);
+  if (!ritmo) return;
+  const agora = Date.now();
+  const inicio = Math.max(agora, ritmo.livreEm);
+  ritmo.livreEm = inicio + ritmo.intervalo;
+  if (inicio > agora) await esperar(inicio - agora);
+}
+
+const PAUSA_NO_LIMITE_MS = 15_000;
+const INTERVALO_APOS_LIMITE_MS = 5_000;
 
 const explicar = (status: number) =>
   status === 429 ? "O site limitou os acessos do robô (HTTP 429)"
@@ -21,9 +44,11 @@ const explicar = (status: number) =>
 
 /** Novas tentativas só em falhas temporárias (rede, 429 e 5xx). */
 async function abrir<T>(url: string, ler: (r: Response) => Promise<T>, opcoes: RequestInit = {}, esperaMs = 2_000): Promise<T> {
+  const { host } = new URL(url);
   let ultimoErro: unknown;
   for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
     let pausa = esperaMs * tentativa;
+    await esperarAVez(host);
     try {
       const resposta = await fetch(url, {
         ...opcoes,
@@ -35,7 +60,12 @@ async function abrir<T>(url: string, ler: (r: Response) => Promise<T>, opcoes: R
       const { status } = resposta;
       ultimoErro = new ErroHttp(explicar(status), status);
       if (status !== 429 && status < 500) throw ultimoErro;
-      pausa = Math.max(pausa, Math.min(30, Number(resposta.headers.get("retry-after")) || 0) * 1000);
+      if (status === 429) {
+        // O site pediu calma: espera mais e segue devagar até o fim da coleta.
+        irDevagar(host, INTERVALO_APOS_LIMITE_MS);
+        pausa = Math.max(pausa, PAUSA_NO_LIMITE_MS * tentativa);
+      }
+      pausa = Math.max(pausa, Math.min(60, Number(resposta.headers.get("retry-after")) || 0) * 1000);
     } catch (erro) {
       if (erro instanceof ErroHttp && erro !== ultimoErro) throw erro;
       if (erro instanceof ErroHttp && erro.status !== 429 && erro.status < 500) throw erro;
