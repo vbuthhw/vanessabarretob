@@ -6,11 +6,11 @@ import { conferirLinks } from "./links.ts";
 import { aplicarColeta, registrarFalha } from "./historico.ts";
 import { secoesProprias } from "./secoes.ts";
 import { completarPerfis } from "./perfil.ts";
-import { atualizarRadar, classificar } from "./radar.ts";
+import { atualizarRadar, classificar, type EstadoRadar } from "./radar.ts";
 
 const mensagemDe = (erro: unknown) => (erro instanceof Error ? erro.message : String(erro));
 
-/** Radar de carreiras: todas as áreas, a partir da mesma coleta. */
+/** Radar de carreiras, a partir da mesma coleta: todas as áreas nas empresas lidas por completo, só cyber nas demais. */
 async function coletarRadar(
   empresa: Empresa,
   coletadas: VagaColetada[],
@@ -24,24 +24,30 @@ async function coletarRadar(
       return { vaga: classificar(vaga, limpo, secoesProprias(vaga.descricao, limpo).faz), bruto: vaga.descricao, limpo };
     }),
   );
-  const todas = coletadas.map((vaga, i) => ({ vaga, radar: perfis[i]! }));
+  const anterior = await lerRadar(empresa.id);
+  // Anúncio que não foi relido hoje: vale a leitura anterior.
+  const lidas = new Map(anterior?.versao === VERSAO_ANALISE ? anterior.vagas.map((v) => [v.url, v]) : []);
+  const todas = coletadas.map((vaga, i) => ({
+    vaga, radar: (vaga.semLeitura && lidas.get(vaga.url)) || perfis[i]!,
+  }));
   // As de cyber já foram conferidas nesta mesma coleta.
   const links = await conferirLinks(coletadas.filter((v) => !ehVagaDeCyber(v)));
   const abertas = todas.filter(({ vaga }) => !invalidos.has(vaga.id) && !links.invalidos.has(vaga.id));
   await gravarRadar(
     empresa.id,
-    atualizarRadar(await lerRadar(empresa.id), abertas.map((a) => a.radar), agora, links.aviso),
+    atualizarRadar(anterior, abertas.map((a) => a.radar), agora, links.aviso),
   );
-  console.log(`${empresa.nome}: radar com ${abertas.length} vagas de todas as áreas`);
+  console.log(`${empresa.nome}: radar com ${abertas.length} vagas`);
 }
 
 const DESCARTADAS_GUARDADAS = 5000;
 
-function contextoDe(estado: EstadoEmpresa): ContextoDaColeta {
+function contextoDe(estado: EstadoEmpresa, radar: EstadoRadar | null): ContextoDaColeta {
+  const noRadar = new Set(radar?.versao === VERSAO_ANALISE ? radar.vagas.map((v) => v.url) : []);
   const vagas = Object.values(estado.vagas);
   const atual = estado.versaoAnalise === VERSAO_ANALISE;
   return {
-    lidas: new Set(atual ? vagas.filter((v) => v.analise?.comDescricao).map((v) => v.id) : []),
+    lidas: new Set(atual ? vagas.filter((v) => v.analise?.comDescricao && noRadar.has(v.url)).map((v) => v.id) : []),
     abertas: vagas.filter((v) => v.status === "aberta").map(({ id, titulo, area, locais, url, publicadaEm }) => ({
       id, titulo, area, locais, url, publicadaEm: publicadaEm ?? null, descricao: "",
     })),
@@ -58,7 +64,7 @@ export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   let novo;
   let coletadas: VagaColetada[] = [];
   let invalidos = new Set<string>();
-  const contexto = contextoDe(estado);
+  const contexto = contextoDe(estado, await lerRadar(empresa.id));
   try {
     coletadas = await empresa.coletar(contexto);
     // Os links são abertos antes de gravar: o site nunca mostra como aberta uma vaga sem link.
@@ -75,7 +81,7 @@ export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   novo.versaoDescarte = VERSAO_ANALISE;
   await gravarEstado(empresa.id, novo);
 
-  if (!novo.erro && empresa.completa) {
+  if (!novo.erro) {
     try {
       await coletarRadar(empresa, coletadas, invalidos, agora);
     } catch (erro) {

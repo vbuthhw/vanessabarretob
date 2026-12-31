@@ -24,6 +24,7 @@ const nubank = () => Response.json({ meta: { total: 1 }, jobs: [{
   location: { name: "São Paulo" }, departments: [{ name: "InfoSec" }], content: "&lt;p&gt;Resposta a incidentes&lt;/p&gt;",
 }] });
 let bloquearInicio = false;
+let anunciosAbertos = 0;
 let paginaDaVaga = (_url: URL) => new Response("ok");
 
 before(async () => {
@@ -40,6 +41,14 @@ before(async () => {
     if (destino.hostname === "localhost") return fetchReal(entrada, opcoes);
     if (destino.hostname === "boards-api.greenhouse.io") {
       return destino.pathname.includes("/nubank/") ? nubank() : greenhouse();
+    }
+    if (destino.hostname === "barclays.wd3.myworkdayjobs.com") {
+      if (destino.pathname.endsWith("/jobs")) {
+        return Response.json({ total: 1, jobPostings: [{ title: "Cyber Analyst", externalPath: "/job/x/Cyber-Analyst_JR-1" }] });
+      }
+      if (destino.pathname === "/robots.txt") return new Response("", { status: 404 });
+      anunciosAbertos++;
+      return Response.json({ jobPostingInfo: { title: "Cyber Analyst", jobDescription: "<p>Python</p>", location: "Londres" } });
     }
     if (destino.hostname === "job-boards.greenhouse.io") return new Response("ok");
     if (destino.hostname === "api.ashbyhq.com") return ashby();
@@ -88,13 +97,13 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   // A primeira visita, com o histórico vazio, inicia a primeira coleta sozinha.
   assert.equal((await painel()).ultimaColeta, null);
   let p = await painel();
-  assert.equal(p.vagas.length, 4);
+  assert.equal(p.vagas.length, 5);
   const doNubank = p.vagas.find((v) => v.empresa === "Nubank");
   assert.equal(doNubank?.url, "https://job-boards.greenhouse.io/nubank/jobs/77");
   assert.equal(doNubank?.cargo, "Analista de Segurança da Informação");
   assert.ok(p.empresas.slice(0, 3).every((e) => e.falha === null));
   assert.equal(p.empresas.length, 17);
-  assert.match(p.empresas.find((e) => e.nome === "Barclays")?.falha ?? "", /HTTP 404/);
+  assert.match(p.empresas.find((e) => e.nome === "Capital One")?.falha ?? "", /HTTP 404/);
   assert.ok(p.vagas.every((v) => !v.nova));
   assert.deepEqual(p.vagas.find((v) => v.empresa === "OpenAI")?.locais, ["Cidade C", "Cidade D"]);
   assert.deepEqual(p.vagas.find((v) => v.empresa === "Anthropic")?.locais, ["Cidade A", "Cidade B"]);
@@ -104,9 +113,19 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   assert.ok(!JSON.stringify(p).includes("Python and AWS"));
 
   // A mesma coleta alimenta o radar, com todas as áreas.
-  const r = (await (await radar()).json()) as { completo: boolean; empresas: { nome: string; vagas: unknown[] }[] };
+  const r = (await (await radar()).json()) as { completo: boolean; todas: { nome: string; falha: string | null }[]; empresas: { nome: string; vagas: { skills: string[] }[] }[] };
   assert.equal(r.completo, true);
-  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2], ["Nubank", 1]]);
+  // Barclays devolve só cyber e também entra; as que falharam ficam na lista com o motivo.
+  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2], ["Nubank", 1], ["Barclays", 1]]);
+  assert.equal(r.todas.length, 17);
+  assert.match(r.todas.find((e) => e.nome === "Capital One")?.falha ?? "", /HTTP 404/);
+  assert.deepEqual(r.empresas.at(-1)?.vagas[0]?.skills, ["Python"]);
+  // No dia seguinte o anúncio não é aberto de novo, e o radar mantém a leitura.
+  const abertos = anunciosAbertos;
+  await rodar();
+  assert.equal(anunciosAbertos, abertos);
+  const r2 = (await (await radar()).json()) as typeof r;
+  assert.deepEqual(r2.empresas.at(-1)?.vagas[0]?.skills, ["Python"]);
 
   // Uma empresa muda; a outra falha e mantém as vagas abertas.
   greenhouse = respostaG([vagaG(2, "Engineer 2"), vagaG(3, "Engineer 3")]);

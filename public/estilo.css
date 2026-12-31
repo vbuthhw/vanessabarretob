@@ -116,10 +116,11 @@ tr.nova { background: var(--nova); }
 .carreira.nova summary { color: var(--tendencia); font-weight: 700; }
 .carreira p, .carreira ul { margin: .15rem 0 .5rem; color: var(--suave); max-width: 60ch; line-height: 1.45; }
 #radar-aviso:empty { display: none; }
+.radar-filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 14rem)); gap: .75rem; margin-bottom: 1rem; }
 .radar-filtro { max-width: 20rem; margin-bottom: 1rem; }
 #radar-resumo { margin: 0; padding-left: 1.25rem; }
 #radar-resumo li { margin: .35rem 0; }
-#aba-radar > div > h3 { margin-top: 1.5rem; }
+#radar-corpo > h3 { margin-top: 1.5rem; }
 blockquote { margin: .6rem 0; padding: .5rem .8rem; background: var(--fundo); border-radius: .4rem; font-size: .9375rem; }
 .decisao { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .6rem; }
 article.descartado { opacity: .65; }

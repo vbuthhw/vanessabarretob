@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { VERSAO_ANALISE } from "../../src/analise.ts";
-import { lerRadar } from "../../src/armazenamento.ts";
+import { lerEstado, lerRadar } from "../../src/armazenamento.ts";
 import { EMPRESAS } from "../../src/empresas.ts";
 import { ATIVIDADES_DO_RADAR } from "../../src/perfil.ts";
 import { ONET } from "../../src/radar.ts";
@@ -8,19 +8,25 @@ import { ONET } from "../../src/radar.ts";
 /** Campo de trabalho de cada atividade. */
 const CAMPOS = Object.fromEntries(ATIVIDADES_DO_RADAR.map(([nome, campo]) => [nome, campo]));
 const SEMANAS_NO_PAINEL = 13;
-/** O radar cobre todas as áreas: só entram empresas lidas por completo. */
-const COMPLETAS = EMPRESAS.filter((e) => e.completa);
 
 export default async () => {
   const lidas = await Promise.all(
-    COMPLETAS.map(async ({ id, nome, setor }) => ({ nome, setor, radar: await lerRadar(id) })),
+    EMPRESAS.map(async ({ id, nome, setor, site, completa }) => {
+      const radar = await lerRadar(id);
+      const atual = radar?.versao === VERSAO_ANALISE;
+      const falha = atual ? null : (await lerEstado(id)).erro;
+      return {
+        // Lido com regras antigas: espera a releitura, que começa sozinha. Se ela falhou, os dados antigos continuam.
+        radar: atual || falha ? radar : null,
+        empresa: { nome, setor, site, completa: completa ?? false, falha },
+      };
+    }),
   );
-  const empresas = lidas.flatMap(({ nome, setor, radar }) =>
-    // Lido com regras antigas: espera a releitura, que começa sozinha.
-    radar?.versao === VERSAO_ANALISE
+  const empresas = lidas.flatMap(({ empresa, radar }) =>
+    radar
       ? [{
-          nome,
-          setor,
+          nome: empresa.nome,
+          setor: empresa.setor,
           coletadoEm: radar.coletadoEm,
           avisoLinks: radar.avisoLinks,
           desde: radar.semanas[0]?.inicio ?? null,
@@ -31,8 +37,8 @@ export default async () => {
         }]
       : [],
   );
-  const completo = empresas.length === COMPLETAS.length;
-  return Response.json({ empresas, completo, onet: ONET, campos: CAMPOS }, {
+  const completo = lidas.every((l) => l.radar || l.empresa.falha);
+  return Response.json({ todas: lidas.map((l) => l.empresa), empresas, completo, onet: ONET, campos: CAMPOS }, {
     headers: {
       "cache-control": "public, max-age=0, must-revalidate",
       "netlify-cdn-cache-control": completo ? "public, max-age=300" : "no-store",

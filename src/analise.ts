@@ -4,7 +4,7 @@ import { ATIVIDADES_PT, comPortugues, SEGURANCA_PT, SKILLS_PT, TEMA_NOVO_PT } fr
 import { secoesProprias } from "./secoes.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 11;
+export const VERSAO_ANALISE = 12;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.

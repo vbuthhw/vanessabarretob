@@ -110,12 +110,17 @@
     </section>
     <section id="aba-radar" hidden>
       <h2>Radar de carreiras</h2>
-      <p class="nota">Vagas abertas de todas as áreas, não só de cyber, para apoiar decisões sobre cargos, skills, contratação e capacitação. As vagas são conferidas todo dia; o resumo e a evolução são semanais.</p>
+      <p class="nota">Vagas abertas nas empresas acompanhadas, para apoiar decisões sobre cargos, skills, contratação e capacitação. As vagas são conferidas todo dia; o resumo e a evolução são semanais.</p>
       <p id="radar-aviso" role="status"></p>
       <div id="radar-conteudo" hidden>
+        <p class="nota">Anthropic, OpenAI e Nubank entram com as vagas de todas as áreas. As demais empresas entram só com as vagas de cyber, então cyber pesa mais nos totais do que pesaria no mercado.</p>
+        <div class="radar-filtros">
+          <label>Setor <select id="radar-setor"></select></label>
+          <label>Empresa <select id="radar-empresa"></select></label>
+        </div>
+        <p id="radar-sem-dados" hidden></p>
+        <div id="radar-corpo">
         <dl class="numeros radar-total"><div><dt>Vagas abertas</dt><dd class="valor" id="radar-total"></dd><dd class="detalhe" id="radar-total-detalhe"></dd></div></dl>
-        <p class="nota">Esta aba lê as vagas de todas as áreas, por isso cobre só Anthropic, OpenAI e Nubank, que publicam a lista completa. Nas demais empresas, o robô busca só vagas de cyber, que estão nas outras abas.</p>
-        <label class="radar-filtro">Empresa <select id="radar-empresa"></select></label>
 
         <h3>Cargos mais demandados e suas skills</h3>
         <p class="nota">Vagas reunidas pelo nome do cargo, sem separar nível (Senior, Staff, Lead), time ou local. O percentual mostra quantas vagas do cargo citam a skill. A análise sai do texto dos anúncios, por regras; os trechos entre aspas são originais, no idioma do anúncio.</p>
@@ -176,7 +181,8 @@
         </div>
         <p class="nota"><b>Traditional:</b> cargo conhecido, sem tema novo relevante. <b>Emerging:</b> função que ganhou forma com a IA generativa. <b>New Demand:</b> cargo conhecido que passou a pedir algo novo. <b>Not analyzed:</b> título que as regras não reconhecem.</p>
         </details>
-        <p class="nota">O painel acompanha poucas empresas, a maioria laboratórios de IA, então temas de IA aparecem mais aqui do que no mercado em geral. Referências de cargo: <a href="https://www.onetcenter.org/database.html" target="_blank" rel="noopener noreferrer">O*NET</a>, U.S. Department of Labor (CC BY 4.0); a associação aos cargos é deste painel.</p>
+        <p class="nota">O painel acompanha 17 empresas, e a maior parte das vagas de outras áreas vem de laboratórios de IA, então temas de IA aparecem mais aqui do que no mercado em geral. Referências de cargo: <a href="https://www.onetcenter.org/database.html" target="_blank" rel="noopener noreferrer">O*NET</a>, U.S. Department of Labor (CC BY 4.0); a associação aos cargos é deste painel.</p>
+        </div>
       </div>
     </section>
   </main>

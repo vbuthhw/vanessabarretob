@@ -63,11 +63,16 @@ function decidir(id, decisao) {
   mostrar();
 }
 
-/** Vagas de todas as empresas, com o filtro de empresa aplicado. */
+const passaNoFiltro = (e) =>
+  (!$("radar-setor").value || e.setor === $("radar-setor").value) &&
+  (!$("radar-empresa").value || e.nome === $("radar-empresa").value);
+
+/** Empresas com dados que passam nos filtros de setor e empresa. */
+const escolhidas = () => dados.empresas.filter(passaNoFiltro);
+
+
 function vagasFiltradas() {
-  const empresa = $("radar-empresa").value;
-  return dados.empresas
-    .filter((e) => !empresa || e.nome === empresa)
+  return escolhidas()
     .flatMap((e) => e.vagas.map((v) => ({ ...v, empresa: e.nome })));
 }
 
@@ -307,7 +312,7 @@ function analiseDeNovaCarreira(c) {
   if (c.referencia && mais.length + skillsMais.length < 2) contra.push(`O conteúdo é muito próximo do grupo comparado, em que o cargo mais comum é ${c.referencia.nome}: pode ser um cargo conhecido com nome novo.`);
   if (c.parecidos.length) contra.push(`O perfil é muito parecido com ${juntar(c.parecidos)}: podem ser nomes diferentes para o mesmo trabalho.`);
   const setores = new Set(c.vagas.map((v) => dados.empresas.find((e) => e.nome === v.empresa)?.setor));
-  if (setores.size === 1 && setores.has("Big techs e IA")) contra.push("Neste painel, só laboratórios de IA contratam com este nome.");
+  if (setores.size === 1 && setores.has("Big techs e IA")) contra.push("Neste painel, só big techs e laboratórios de IA contratam com este nome.");
   if (!contra.length) contra.push("O painel acompanha poucas empresas; falta ver o mercado em geral.");
   const ul = (itens) => {
     const u = el("ul");
@@ -407,15 +412,14 @@ function mostrarCargos(cargos) {
 }
 
 function fechadasFiltradas() {
-  const empresa = $("radar-empresa").value;
-  return dados.empresas.filter((e) => !empresa || e.nome === empresa).flatMap((e) => e.fechadas);
+  return escolhidas().flatMap((e) => e.fechadas);
 }
 const mediaDe = (ns) => Math.round(ns.reduce((s, n) => s + n, 0) / ns.length);
 
 function mostrarFechamento() {
   const fechadas = fechadasFiltradas();
   const comTempo = fechadas.filter((v) => v.dias !== null);
-  const desde = dados.empresas.map((e) => e.fechamentosDesde).sort().at(-1);
+  const desde = escolhidas().map((e) => e.fechamentosDesde).sort().at(-1);
   const cartao = (rotulo, valor, detalhe) => {
     const div = el("div");
     div.append(el("dt", rotulo), el("dd", valor, "valor"), el("dd", detalhe, "detalhe"));
@@ -605,17 +609,22 @@ function mostrarAlertas(vagas) {
   return ativos;
 }
 
-/** Soma as empresas do filtro, só nas semanas em que TODAS têm retrato. */
+/** Quem começou depois fica fora da evolução: a entrada pareceria um aumento de vagas. */
+function empresasDaEvolucao() {
+  const primeira = escolhidas().map((e) => e.semanas[0]?.inicio).filter(Boolean).sort()[0];
+  return escolhidas().filter((e) => e.semanas[0]?.inicio === primeira);
+}
+
+/** Soma essas empresas, só nas semanas em que TODAS têm retrato. */
 function semanasComparaveis() {
-  const empresa = $("radar-empresa").value;
-  const escolhidas = dados.empresas.filter((e) => !empresa || e.nome === empresa);
-  const comuns = (escolhidas[0]?.semanas ?? [])
+  const base = empresasDaEvolucao();
+  const comuns = (base[0]?.semanas ?? [])
     .map((s) => s.inicio)
-    .filter((i) => escolhidas.every((e) => e.semanas.some((s) => s.inicio === i)));
+    .filter((i) => base.every((e) => e.semanas.some((s) => s.inicio === i)));
   return comuns.sort().map((inicio) => {
     const familias = {};
     const empresas = {};
-    for (const e of escolhidas) {
+    for (const e of base) {
       const semana = e.semanas.find((s) => s.inicio === inicio);
       for (const [f, { vagas, skills }] of Object.entries(semana.familias)) {
         const alvo = (familias[f] ??= { vagas: 0, skills: {} });
@@ -625,7 +634,7 @@ function semanasComparaveis() {
       }
     }
     let cargos = {};
-    for (const e of escolhidas) {
+    for (const e of base) {
       const semana = e.semanas.find((s) => s.inicio === inicio);
       // Semana guardada antes de o radar contar por cargo.
       if (!semana.cargos) { cargos = null; break; }
@@ -674,15 +683,16 @@ function mostrarSkills(vagas, semanas) {
   const lista = vagas.filter((v) => v.familia === familia);
   const temTendencia = semanas.length >= SEMANAS_PARA_TENDENCIA;
   const antiga = semanas.at(-SEMANAS_PARA_TENDENCIA)?.familias[familia];
+  const recente = semanas.at(-1)?.familias[familia];
   const skills = contar(lista, (v) => v.skills).slice(0, 12);
   $("radar-skills").replaceChildren(
     ...skills.map(([nome, n]) => {
       const agora = porcento(n, lista.length);
       const tr = el("tr");
       let evolucao = "–";
-      if (temTendencia && antiga) {
+      if (temTendencia && antiga && recente) {
         const antes = porcento(antiga.skills[nome] ?? 0, antiga.vagas);
-        evolucao = `${comSinal(agora - antes)} p.p.${antes === 0 && n >= MINIMO_NO_ALERTA ? " (termo novo)" : ""}`;
+        evolucao = `${comSinal(porcento(recente.skills[nome] ?? 0, recente.vagas) - antes)} p.p.${antes === 0 && n >= MINIMO_NO_ALERTA ? " (termo novo)" : ""}`;
       }
       tr.append(el("td", nome), celulaComBarra(n / skills[0][1], `${agora}% (${n})`), el("td", evolucao, "numero"));
       return tr;
@@ -695,7 +705,9 @@ function mostrarSkills(vagas, semanas) {
 }
 
 function mostrarResumo(vagas, ativos, semanas) {
-  const desde = dados.empresas.map((e) => e.desde).filter(Boolean).sort().at(-1);
+  const desde = semanas[0]?.inicio;
+  const base = empresasDaEvolucao();
+  const fora = escolhidas().filter((e) => !base.includes(e)).map((e) => e.nome);
   const faltam = SEMANAS_PARA_TENDENCIA - semanas.length;
   const itens = [];
   const emergentes = ativos.filter((a) => a.tipo === "Emerging").length;
@@ -722,6 +734,7 @@ function mostrarResumo(vagas, ativos, semanas) {
   itens.push(faltam > 0
     ? `Skills em alta: histórico insuficiente. Há dados desde a semana de ${dataCurta(desde)}; faltam ${plural(faltam, "semana", "semanas")} para falar em tendência.`
     : `Skills em alta nas últimas 8 semanas: ${skillsEmAlta(semanas)}. Há dados desde a semana de ${dataCurta(desde)}.`);
+  if (fora.length) itens.push(`Fora da evolução, por terem começado a ser lidas depois: ${juntar(fora)}.`);
   $("radar-resumo").replaceChildren(...itens.map((t) => el("li", t)));
 }
 
@@ -773,7 +786,30 @@ function opcoes(select, valores, primeira) {
   if (valores.includes(atual)) select.value = atual;
 }
 
+function mostrarFiltros() {
+  opcoes($("radar-setor"), [...new Set(dados.todas.map((e) => e.setor))].sort(), "Todos");
+  const setor = $("radar-setor").value;
+  const nomes = dados.todas.filter((e) => !setor || e.setor === setor).map((e) => e.nome);
+  opcoes($("radar-empresa"), nomes.sort((a, b) => a.localeCompare(b, "pt-BR")), "Todas");
+}
+
+/** Empresas do filtro que ainda não têm vagas aqui, com o motivo. */
+function mostrarSemDados() {
+  const faltam = dados.todas.filter((e) => passaNoFiltro(e) && !dados.empresas.some((d) => d.nome === e.nome));
+  const caixa = $("radar-sem-dados");
+  caixa.hidden = !faltam.length;
+  if ($("radar-empresa").value && faltam.length) {
+    const [e] = faltam;
+    caixa.replaceChildren(`${e.nome}: ${e.falha ?? "o robô ainda está buscando as vagas"}. `, link("Ver vagas no site oficial", e.site));
+  } else {
+    caixa.textContent = `Ainda sem vagas nesta aba: ${juntar(faltam.map((e) => e.nome))}. Escolha a empresa no filtro para ver o motivo.`;
+  }
+}
+
 function mostrar() {
+  mostrarSemDados();
+  $("radar-corpo").hidden = !escolhidas().length;
+  if (!escolhidas().length) return;
   const vagas = vagasFiltradas();
   const semanas = semanasComparaveis();
   opcoes($("radar-familia"), contar(vagas.filter((v) => v.familia), (v) => [v.familia]).map(([f]) => f));
@@ -783,7 +819,7 @@ function mostrar() {
   mostrarFechamento();
   mostrarTendencia(cargos);
   $("radar-historico").replaceChildren(histograma(vagas));
-  $("radar-coleta").textContent = dados.empresas
+  $("radar-coleta").textContent = escolhidas()
     .map((e) => `${e.nome}: coleta de ${new Date(e.coletadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}${e.avisoLinks ? ` (${e.avisoLinks})` : ""}`)
     .join(" · ");
   const ativos = mostrarAlertas(vagas);
@@ -809,10 +845,10 @@ export async function abrirRadar(graficos) {
       $("radar-aviso").textContent = dados.completo
         ? ""
         : pronto
-          ? "O robô ainda está lendo as vagas de uma das empresas. Os números abaixo estão incompletos."
-          : "O robô está lendo as vagas de todas as áreas. Esta aba se atualiza sozinha.";
+          ? "O robô ainda está lendo as vagas de algumas empresas. Os números abaixo estão incompletos."
+          : "O robô está lendo as vagas. Esta aba se atualiza sozinha.";
       if (pronto) {
-        opcoes($("radar-empresa"), dados.empresas.map((e) => e.nome), "Todas");
+        mostrarFiltros();
         mostrar();
       }
     }
@@ -824,7 +860,13 @@ export async function abrirRadar(graficos) {
   }
 }
 
-$("radar-empresa").addEventListener("change", mostrar);
+for (const filtro of ["radar-setor", "radar-empresa"]) {
+  $(filtro).addEventListener("change", () => {
+    cargosVisiveis = CARGOS_POR_VEZ;
+    mostrarFiltros();
+    mostrar();
+  });
+}
 $("radar-escopo").addEventListener("change", () => {
   cargosVisiveis = CARGOS_POR_VEZ;
   mostrar();

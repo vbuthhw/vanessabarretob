@@ -76,7 +76,7 @@ export interface Empresa {
   /** Página oficial de vagas. */
   site: string;
   /**
-   * true: devolve TODAS as vagas publicadas, que também alimentam o radar.
+   * true: devolve TODAS as vagas publicadas, de todas as áreas.
    * Senão, busca só cyber e confere na própria coleta se cada vaga existe.
    */
   completa?: boolean;
