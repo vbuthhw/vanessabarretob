@@ -2,7 +2,9 @@
 
 Site em português que coleta todos os dias vagas de cybersecurity e guarda o histórico no Netlify Blobs.
 
-Empresas: Anthropic e Nubank (API do Greenhouse) e OpenAI (API do Ashby).
+Empresas lidas por completo (também alimentam o Radar): Anthropic e Nubank (Greenhouse) e OpenAI (Ashby).
+
+Empresas em que o robô busca só vagas de cyber: Barclays, Capital One, Bank of America, Wells Fargo e Citigroup (Workday), JPMorganChase (Oracle), Microsoft e HSBC (Eightfold), Amazon, Apple, Meta, BNP Paribas, Crédit Agricole e Société Générale (sites próprios). Antes de cada acesso o robô confere o `robots.txt`; se o site proíbe ou bloqueia, a empresa aparece com o aviso e nada é contornado. Os endereços foram montados sem acesso aos sites: `npx tsx scripts/coleta-real.ts` testa todos em uma rede aberta.
 
 ## Como funciona
 

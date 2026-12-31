@@ -4,7 +4,7 @@ import { ATIVIDADES_PT, comPortugues, SEGURANCA_PT, SKILLS_PT, TEMA_NOVO_PT } fr
 import { secoesProprias } from "./secoes.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 10;
+export const VERSAO_ANALISE = 11;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.
@@ -282,7 +282,7 @@ export function anosDeExperiencia(texto: string): number | null {
     /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b(?=[^.\n]{0,120}\bexperience\b)/gi,
   );
   const emPortugues = texto.matchAll(
-    /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|a)\s*\d{1,2}\s*)?anos\b(?=[^.\n]{0,120}\bexperiência\b)|\bexperiência\b[^.\n\d]{0,60}(\d{1,2})\s*\+?\s*anos\b/gi,
+    /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|a)\s*\d{1,2}\s*)?(?:anos|ans|années)\b(?=[^.\n]{0,120}\b(?:experiência|d['’]expérience)\b)|\bexperiência\b[^.\n\d]{0,60}(\d{1,2})\s*\+?\s*anos\b/gi,
   );
   const anos = [...citacoes, ...emPortugues].map((c) => Number(c[1] ?? c[2])).filter((n) => n >= 1 && n <= 20);
   return anos.length ? Math.max(...anos) : null;
@@ -315,12 +315,13 @@ const REPETIDO_EM = 0.3;
  */
 export function semTextoInstitucional(descricoes: string[]): string[] {
   const paragrafos = descricoes.map((d) => d.split("\n").map((p) => p.trim()).filter(Boolean));
-  if (descricoes.length < MINIMO_DE_VAGAS) return paragrafos.map((p) => p.join("\n"));
+  const lidas = descricoes.filter(Boolean).length;
+  if (lidas < MINIMO_DE_VAGAS) return paragrafos.map((p) => p.join("\n"));
   const vezes = new Map<string, number>();
   for (const lista of paragrafos) {
     for (const p of new Set(lista)) vezes.set(p, (vezes.get(p) ?? 0) + 1);
   }
-  const limite = descricoes.length * REPETIDO_EM;
+  const limite = lidas * REPETIDO_EM;
   return paragrafos.map((lista) => lista.filter((p) => vezes.get(p)! <= limite).join("\n"));
 }
 

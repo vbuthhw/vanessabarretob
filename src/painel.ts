@@ -28,11 +28,13 @@ function falhaAtual(estado: EstadoEmpresa, agora: number): string | null {
 }
 
 export function montarPainel(
-  itens: { empresa: Pick<Empresa, "id" | "nome">; estado: EstadoEmpresa }[],
+  itens: { empresa: Pick<Empresa, "id" | "nome" | "setor" | "site">; estado: EstadoEmpresa }[],
   agora = Date.now(),
 ) {
   const empresas = itens.map(({ empresa, estado }) => ({
     nome: empresa.nome,
+    setor: empresa.setor,
+    site: empresa.site,
     ultimoSucesso: estado.ultimoSucesso,
     falha: falhaAtual(estado, agora),
     avisoLinks: estado.avisoLinks ?? null,

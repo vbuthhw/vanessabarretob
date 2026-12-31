@@ -8,10 +8,12 @@ import { ONET } from "../../src/radar.ts";
 /** Campo de trabalho de cada atividade. */
 const CAMPOS = Object.fromEntries(ATIVIDADES_DO_RADAR.map(([nome, campo]) => [nome, campo]));
 const SEMANAS_NO_PAINEL = 13;
+/** O radar cobre todas as áreas: só entram empresas lidas por completo. */
+const COMPLETAS = EMPRESAS.filter((e) => e.completa);
 
 export default async () => {
   const lidas = await Promise.all(
-    EMPRESAS.map(async ({ id, nome, setor }) => ({ nome, setor, radar: await lerRadar(id) })),
+    COMPLETAS.map(async ({ id, nome, setor }) => ({ nome, setor, radar: await lerRadar(id) })),
   );
   const empresas = lidas.flatMap(({ nome, setor, radar }) =>
     // Lido com regras antigas: espera a releitura, que começa sozinha.
@@ -29,7 +31,7 @@ export default async () => {
         }]
       : [],
   );
-  const completo = empresas.length === EMPRESAS.length;
+  const completo = empresas.length === COMPLETAS.length;
   return Response.json({ empresas, completo, onet: ONET, campos: CAMPOS }, {
     headers: {
       "cache-control": "public, max-age=0, must-revalidate",

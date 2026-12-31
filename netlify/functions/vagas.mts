@@ -14,7 +14,7 @@ export default async (req: Request, context: Context) => {
   const semDados = itens.filter((i) => precisaDeColeta(i.estado)).map((i) => i.empresa);
   if (semDados.length) context.waitUntil(dispararColetas(semDados, context.site.url ?? req.url));
 
-  const completo = itens.every((i) => i.estado.versaoAnalise === VERSAO_ANALISE);
+  const completo = itens.every((i) => i.estado.versaoAnalise === VERSAO_ANALISE || i.estado.erro);
   return Response.json(montarPainel(itens), {
     headers: {
       "cache-control": "public, max-age=0, must-revalidate",

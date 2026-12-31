@@ -1,8 +1,24 @@
-// Regras para anúncios em português (e títulos em espanhol, do Nubank no México e na Colômbia).
+// Regras para anúncios em português e títulos em espanhol (Nubank) e francês (bancos franceses).
 
 // Título já sem acentos e em minúsculas -> inglês. A ordem importa: frases antes de palavras.
 // Só serve para classificar; a página mostra sempre o título original.
 const TITULOS: [RegExp, string][] = [
+  [/\bsecurite (?:sociale|au travail|routiere)\b/g, ""],
+  [/\b(?:dev)?sec ?ops\b/g, "security operations"],
+  [/\bh f\b|\bf h\b|\bm w d\b/g, ""],
+  [/\bagents? de securite\b|\bsecurite (?:incendie|physique|des personnes)\b/g, "physical security"],
+  [/\bcyber ?securite\b/g, "cybersecurity"],
+  [/\bsecurite (?:informatique|de l information|des systemes d information)\b|\bssi\b|\brssi\b/g, "information security"],
+  [/\bsecurite\b/g, "security"],
+  [/\bvulnerabilites?\b/g, "vulnerabilities"],
+  [/\bmenaces?\b/g, "threat"],
+  [/\b(?:tests? d intrusion|pentesteu\w+)\b/g, "penetration test"],
+  [/\bgestion des (?:identites|acces)(?: et des acces)?\b/g, "identity access management"],
+  [/\bingenieur(?:e|s|es)?\b/g, "engineer"],
+  [/\banalystes?\b/g, "analyst"],
+  [/\barchitectes?\b/g, "architect"],
+  [/\b(?:responsable|chef(?:fe)?)\b/g, "manager"],
+  [/\brisques?\b/g, "risk"],
   [/\bseguranca (?:patrimonial|fisica|do trabalho|pessoal)\b|\b(?:saude|higiene) e seguranca\b/g, "physical security"],
   [/\bvigilantes?\b/g, "security guard"],
   [/\bciber ?segur(?:anca|idad)\b|\bsegur(?:anca|idad) cibernetica\b/g, "cybersecurity"],
@@ -72,23 +88,23 @@ export const SKILLS_PT: Record<string, RegExp> = {
   "Segurança em nuvem": /\bsegurança (?:em|de|da|na) (?:nuvem|cloud)\b/,
   "Docker/Contêineres": /\bcont[êe]iner(?:es)?\b/,
   "Infraestrutura como código": /\binfraestrutura como código\b/,
-  "Segurança de redes": /\bsegurança de redes?\b/,
+  "Segurança de redes": /\bsécurité (?:des )?réseaux?\b|\bsegurança de redes?\b/,
   "Gestão de identidade e acesso (IAM)": /\bgestão de (?:identidades?(?: e (?:de )?acessos?)?|acessos?)(?: \(IAM\))?/,
-  "Criptografia": /\bcriptografia\b/,
+  "Criptografia": /\bcryptographie\b|\bchiffrement\b|\bcriptografia\b/,
   "Engenharia de detecção": /\bengenharia de detecção\b/,
-  "Resposta a incidentes": /\bresposta a incidentes\b/,
+  "Resposta a incidentes": /\bréponse (?:à|aux) incidents?\b|\bresposta a incidentes\b/,
   "Forense digital": /\bforenses?\b/,
   "Threat hunting": /\bcaça a ameaças\b/,
   "Inteligência de ameaças": /\binteligência de ameaças\b/,
   "Modelagem de ameaças": /\bmodelagem de ameaças\b/,
-  "Gestão de vulnerabilidades": /\b(?:gestão|análise|varredura|avaliação|correção) de vulnerabilidades\b/,
-  "Teste de invasão (pentest)": /\btestes? de (?:invasão|intrusão|penetração)\b/,
+  "Gestão de vulnerabilidades": /\bgestion des vulnérabilités\b|\b(?:gestão|análise|varredura|avaliação|correção) de vulnerabilidades\b/,
+  "Teste de invasão (pentest)": /\btests? d['’]intrusion\b|\btestes? de (?:invasão|intrusão|penetração)\b/,
   "Engenharia reversa": /\bengenharia reversa\b/,
   "Revisão de código": /\brevis(?:ão|ões) de código\b/,
   "Segurança da cadeia de suprimentos": /\bsegurança da cadeia de (?:suprimentos|fornecimento)\b/,
   "Automação": /\bautoma(?:tiz|ção|ções)/,
   "Inteligência artificial em segurança": /\bsegurança (?:de|em|da) (?:IA|inteligência artificial|LLMs?)\b|\binjeção de prompts?\b/,
-  "Gestão de riscos": /\b(?:gestão|análise|avaliação) de riscos?\b/,
+  "Gestão de riscos": /\b(?:gestion|analyse) (?:de|des) risques\b|\b(?:gestão|análise|avaliação) de riscos?\b/,
   "Auditoria": /\bauditorias?\b/,
   "Gestão de projetos": /\bgestão de (?:projetos|programas)\b/,
   "Comunicação": /\bcomunicação\b/,
@@ -145,11 +161,11 @@ export const ATIVIDADES_PT: Record<string, RegExp> = {
 };
 
 export const TEMA_NOVO_PT = /\bsegurança (?:de|em|da) (?:IA|inteligência artificial|LLMs?|agentes)\b|\binjeção de prompts?\b|\bpesos (?:do|dos|de) modelos?\b/;
-export const SEGURANCA_PT = /\bsegurança\b|\bameaças?\b|\bvulnerabilidades?\b|\bataques?\b|\bcriptografia\b|\bresposta a incidentes\b/;
+export const SEGURANCA_PT = /\b(?:cyber)?sécurité\b|\bvulnérabilités?\b|\bmenaces?\b|\bcyberattaques?\b|\bsegurança\b|\bameaças?\b|\bvulnerabilidades?\b|\bataques?\b|\bcriptografia\b|\bresposta a incidentes\b/;
 
-export const FIM_PT = /\bbenefícios\b|\bremuneração\b|\bsobre (?:nós|o nubank|o nu|a empresa|o time)\b|\bdiversidade\b|\bprocesso seletivo\b/;
-export const PEDE_PT = /\brequisitos\b|\bqualificações\b|\bo que (?:buscamos|esperamos|procuramos)\b|\bquem (?:buscamos|procuramos)\b|\bdiferenciais\b|\bdesejável\b|\bprocuramos\b|\bbuscamos\b/;
-export const FAZ_PT = /\bresponsabilidades\b|\batribuições\b|\bo que você (?:vai|irá) fazer\b|\bprincipais atividades\b|\bseus desafios\b|\bno dia a dia\b/;
+export const FIM_PT = /\bavantages\b|\bqui sommes[- ]nous\b|\bbenefícios\b|\bremuneração\b|\bsobre (?:nós|o nubank|o nu|a empresa|o time)\b|\bdiversidade\b|\bprocesso seletivo\b/;
+export const PEDE_PT = /\bprofil (?:recherché|attendu)\b|\bvotre profil\b|\bcompétences\b|\brequisitos\b|\bqualificações\b|\bo que (?:buscamos|esperamos|procuramos)\b|\bquem (?:buscamos|procuramos)\b|\bdiferenciais\b|\bdesejável\b|\bprocuramos\b|\bbuscamos\b/;
+export const FAZ_PT = /\b(?:vos |principales )?missions\b|\bdescription du poste\b|\bresponsabilidades\b|\batribuições\b|\bo que você (?:vai|irá) fazer\b|\bprincipais atividades\b|\bseus desafios\b|\bno dia a dia\b/;
 
 const PALAVRAS_COMUNS_PT =
   "para com uma que dos das por mais como seu sua seus suas nos nas nós você ser ter são está ou em ao aos pela pelo entre sobre nosso nossa nossos nossas time times equipe trabalho experiência anos conhecimento área áreas";

@@ -9,6 +9,17 @@ export interface VagaColetada {
   publicadaEm: string | null;
   /** Texto puro do anúncio. É analisado e não fica guardado. */
   descricao: string;
+  /** O anúncio não foi lido desta vez: vale a leitura anterior. */
+  semLeitura?: boolean;
+}
+
+/** O que a coleta anterior já sabe, para não reler tudo. */
+export interface ContextoDaColeta {
+  /** Códigos já lidos com as regras atuais. */
+  lidas: Set<string>;
+  abertas: VagaColetada[];
+  /** Códigos que não são de cyber ou já fecharam; a coleta pode acrescentar. */
+  descartadas: Set<string>;
 }
 
 /** O que foi encontrado na descrição da vaga. */
@@ -24,7 +35,7 @@ export interface Analise {
   anos: number | null;
 }
 
-export interface Vaga extends Omit<VagaColetada, "descricao" | "publicadaEm"> {
+export interface Vaga extends Omit<VagaColetada, "descricao" | "publicadaEm" | "semLeitura"> {
   publicadaEm?: string | null;
   /** Ausente em vagas gravadas antes de a análise existir. */
   analise?: Analise;
@@ -52,13 +63,23 @@ export interface EstadoEmpresa {
   quedasSeguidas: number;
   /** Versão das regras de análise usada na última coleta aceita. */
   versaoAnalise?: number;
+  /** Vagas já abertas que não são de cyber, com as regras de versaoDescarte. */
+  descartadas?: string[];
+  versaoDescarte?: number;
   vagas: Record<string, Vaga>;
 }
 
 export interface Empresa {
   id: string;
   nome: string;
-  setor: "Laboratório de IA" | "Banco/Fintech";
-  /** Devolve TODAS as vagas publicadas; lança erro se a resposta for incompleta. */
-  coletar: () => Promise<VagaColetada[]>;
+  setor: "Big techs e IA" | "Bancos";
+  /** Página oficial de vagas. */
+  site: string;
+  /**
+   * true: devolve TODAS as vagas publicadas, que também alimentam o radar.
+   * Senão, busca só cyber e confere na própria coleta se cada vaga existe.
+   */
+  completa?: boolean;
+  /** Lança erro se a resposta for incompleta. */
+  coletar: (contexto: ContextoDaColeta) => Promise<VagaColetada[]>;
 }

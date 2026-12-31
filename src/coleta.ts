@@ -1,5 +1,5 @@
-import type { Empresa, VagaColetada } from "./tipos.ts";
-import { semTextoInstitucional } from "./analise.ts";
+import type { ContextoDaColeta, Empresa, EstadoEmpresa, VagaColetada } from "./tipos.ts";
+import { VERSAO_ANALISE, semTextoInstitucional } from "./analise.ts";
 import { gravarEstado, gravarRadar, lerEstado, lerRadar } from "./armazenamento.ts";
 import { ehVagaDeCyber } from "./filtro.ts";
 import { conferirLinks } from "./links.ts";
@@ -35,6 +35,21 @@ async function coletarRadar(
   console.log(`${empresa.nome}: radar com ${abertas.length} vagas de todas as áreas`);
 }
 
+const DESCARTADAS_GUARDADAS = 5000;
+
+function contextoDe(estado: EstadoEmpresa): ContextoDaColeta {
+  const vagas = Object.values(estado.vagas);
+  const atual = estado.versaoAnalise === VERSAO_ANALISE;
+  return {
+    lidas: new Set(atual ? vagas.filter((v) => v.analise?.comDescricao).map((v) => v.id) : []),
+    abertas: vagas.filter((v) => v.status === "aberta").map(({ id, titulo, area, locais, url, publicadaEm }) => ({
+      id, titulo, area, locais, url, publicadaEm: publicadaEm ?? null, descricao: "",
+    })),
+    // Regras novas podem reconhecer uma vaga que antes não era de cyber.
+    descartadas: new Set(estado.versaoDescarte === VERSAO_ANALISE ? estado.descartadas : []),
+  };
+}
+
 export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   const estado = await lerEstado(empresa.id);
   const agora = new Date().toISOString();
@@ -43,18 +58,24 @@ export async function coletarEmpresa(empresa: Empresa): Promise<void> {
   let novo;
   let coletadas: VagaColetada[] = [];
   let invalidos = new Set<string>();
+  const contexto = contextoDe(estado);
   try {
-    coletadas = await empresa.coletar();
+    coletadas = await empresa.coletar(contexto);
     // Os links são abertos antes de gravar: o site nunca mostra como aberta uma vaga sem link.
-    const links = await conferirLinks(coletadas.filter(ehVagaDeCyber));
+    const links = empresa.completa
+      ? await conferirLinks(coletadas.filter(ehVagaDeCyber))
+      : { invalidos: new Set<string>(), aviso: null };
     invalidos = links.invalidos;
     novo = aplicarColeta(estado, coletadas, agora, links);
   } catch (erro) {
     novo = registrarFalha(estado, mensagemDe(erro), agora);
   }
+  // Mesmo numa falha, o que já foi descartado não precisa ser aberto de novo.
+  novo.descartadas = [...contexto.descartadas].slice(-DESCARTADAS_GUARDADAS);
+  novo.versaoDescarte = VERSAO_ANALISE;
   await gravarEstado(empresa.id, novo);
 
-  if (!novo.erro) {
+  if (!novo.erro && empresa.completa) {
     try {
       await coletarRadar(empresa, coletadas, invalidos, agora);
     } catch (erro) {

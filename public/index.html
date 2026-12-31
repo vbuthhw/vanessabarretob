@@ -19,6 +19,7 @@
     <div id="falhas" class="aviso" role="status" hidden></div>
     <form id="filtros">
       <label class="busca">Buscar <input type="search" name="busca" placeholder="Cargo, área ou local"></label>
+      <label>Setor <select name="setor"><option value="">Todos</option></select></label>
       <label>Empresa <select name="empresa"><option value="">Todas</option></select></label>
       <label>Local <select name="local"><option value="">Todos</option></select></label>
       <label>Status
@@ -82,7 +83,7 @@
     </section>
     <section id="aba-reports" hidden>
       <h2>Números do monitoramento</h2>
-      <p class="nota">Seguem os filtros de busca, empresa, local e carreira. O filtro de status não muda esta aba.</p>
+      <p class="nota">Seguem os filtros de busca, setor, empresa, local e carreira. O filtro de status não muda esta aba.</p>
       <dl id="numeros" class="numeros"></dl>
       <div class="grafico">
         <h3>Vagas por mês de publicação</h3>
@@ -98,6 +99,7 @@
         <p class="nota">Só há registro desde o início do monitoramento, em dezembro de 2026.</p>
       </div>
       <div class="rankings">
+        <div><h3>Vagas abertas por setor</h3><table class="skills"><tbody id="por-setor"></tbody></table></div>
         <div><h3>Vagas abertas por empresa</h3><table class="skills"><tbody id="por-empresa"></tbody></table></div>
         <div><h3>Vagas abertas por tipo de cargo</h3><table class="skills"><tbody id="por-cargo"></tbody></table></div>
         <div><h3>Locais com mais vagas abertas</h3><table class="skills"><tbody id="por-local"></tbody></table></div>
@@ -112,6 +114,7 @@
       <p id="radar-aviso" role="status"></p>
       <div id="radar-conteudo" hidden>
         <dl class="numeros radar-total"><div><dt>Vagas abertas</dt><dd class="valor" id="radar-total"></dd><dd class="detalhe" id="radar-total-detalhe"></dd></div></dl>
+        <p class="nota">Esta aba lê as vagas de todas as áreas, por isso cobre só Anthropic, OpenAI e Nubank, que publicam a lista completa. Nas demais empresas, o robô busca só vagas de cyber, que estão nas outras abas.</p>
         <label class="radar-filtro">Empresa <select id="radar-empresa"></select></label>
 
         <h3>Cargos mais demandados e suas skills</h3>

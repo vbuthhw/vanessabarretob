@@ -46,20 +46,20 @@ test("identifica vagas novas, fechadas e reabertas", () => {
   assert.equal(d3.vagas.a?.status, "aberta");
   assert.equal(d3.vagas.a?.primeiraVez, dia(1));
 
-  const painel = montarPainel([{ empresa: { id: "x", nome: "X" }, estado: d2 }], Date.parse(dia(3)));
+  const painel = montarPainel([{ empresa: { id: "x", nome: "X", setor: "Bancos", site: "https://exemplo.invalid" }, estado: d2 }], Date.parse(dia(3)));
   assert.deepEqual(painel.vagas.filter((v) => v.nova).map((v) => v.url), ["https://exemplo.invalid/c"]);
   // Publicada em 1/jan (primeira vez vista depois da primeira coleta) e fechada em 5/jan.
   const x = { ...vaga("n"), publicadaEm: dia(1) };
   const aberta = aplicarColeta(d1, [vaga("b"), x, vaga("s")], dia(2));
   const fechada = aplicarColeta(aberta, [vaga("b")], dia(5));
   const dias = Object.fromEntries(
-    montarPainel([{ empresa: { id: "x", nome: "X" }, estado: fechada }], Date.parse(dia(9)))
+    montarPainel([{ empresa: { id: "x", nome: "X", setor: "Bancos", site: "https://exemplo.invalid" }, estado: fechada }], Date.parse(dia(9)))
       .vagas.map((v) => [v.url.at(-1), v.diasAberta]),
   );
   // "a" já existia na primeira coleta e não tem data: a duração é desconhecida.
   assert.deepEqual(dias, { a: null, b: null, n: 4, s: 3 });
 
-  const depois = montarPainel([{ empresa: { id: "x", nome: "X" }, estado: d2 }], Date.parse(dia(20)));
+  const depois = montarPainel([{ empresa: { id: "x", nome: "X", setor: "Bancos", site: "https://exemplo.invalid" }, estado: d2 }], Date.parse(dia(20)));
   assert.equal(depois.vagas.filter((v) => v.nova).length, 0);
   assert.match(depois.empresas[0]?.falha ?? "", /36 horas/);
 });

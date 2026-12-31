@@ -24,11 +24,14 @@ function preencher(select, valores) {
     select.append(new Option(valor, valor));
   }
   select.value = escolhido;
+  if (select.selectedIndex < 0) select.value = "";
 }
+
+const setorDe = (nome) => painel.empresas.find((e) => e.nome === nome)?.setor ?? "";
 
 function filtrar({ comStatus = true } = {}) {
   const campos = Object.fromEntries(new FormData(filtros));
-  const { busca, empresa, local, carreira } = campos;
+  const { busca, setor, empresa, local, carreira } = campos;
   const status = comStatus ? campos.status : "";
   const palavras = simples(busca).split(/\s+/).filter(Boolean);
   return painel.vagas.filter((v) => {
@@ -36,6 +39,7 @@ function filtrar({ comStatus = true } = {}) {
     // Buscar "cyber" ou "cybersecurity" precisa trazer as mesmas vagas.
     if (/\bcyber/.test(texto)) texto += " cybersecurity";
     return (
+      (!setor || setorDe(v.empresa) === setor) &&
       (!empresa || v.empresa === empresa) &&
       (!carreira || v.analise?.carreira.tipo === carreira) &&
       (!local || v.locais.includes(local)) &&
@@ -106,6 +110,16 @@ function mostrar() {
   $("vazio").textContent = painel.ultimaColeta
     ? "Nenhuma vaga com esses filtros."
     : "O robô está buscando as vagas pela primeira vez. Esta página se atualiza sozinha.";
+  const escolhida = painel.empresas.find((e) => e.nome === filtros.elements.empresa.value);
+  if (escolhida && !visiveis.length) {
+    if (escolhida.falha) $("vazio").textContent = `${escolhida.nome}: ${escolhida.falha}.`;
+    else if (!escolhida.ultimoSucesso) $("vazio").textContent = `${escolhida.nome}: o robô ainda está buscando as vagas.`;
+    const oficial = elemento("a", "Ver vagas no site oficial");
+    oficial.href = escolhida.site;
+    oficial.target = "_blank";
+    oficial.rel = "noopener noreferrer";
+    $("vazio").append(" ", oficial);
+  }
 }
 
 const SKILLS_INICIAIS = 15;
@@ -452,6 +466,7 @@ function mostrarReports() {
       ? histograma(fechadas, "fechadaEm")
       : elemento("p", "Nenhuma vaga fechou desde o início do monitoramento.", "nota"),
   );
+  ranking("por-setor", abertas, (v) => [setorDe(v.empresa)]);
   ranking("por-empresa", abertas, (v) => [v.empresa]);
   ranking("por-cargo", lidas, (v) => [v.analise.cargo]);
   ranking("por-local", abertas, (v) => v.locais);
@@ -494,7 +509,13 @@ function mostrarColeta() {
     const desde = e.ultimoSucesso ? `dados de ${dataHora(e.ultimoSucesso)}` : "ainda sem dados";
     lista.append(elemento("li", `${e.nome}: ${e.falha} (${desde})`));
   }
-  $("falhas").prepend(elemento("p", "Empresas que falharam na última coleta:"), lista);
+  // Muitas falhas de uma vez não podem empurrar o painel para fora da tela.
+  const bloco = elemento("details");
+  bloco.open = falhas.length <= 3 || $("falhas").dataset.aberto === "sim";
+  bloco.addEventListener("toggle", () => { $("falhas").dataset.aberto = bloco.open ? "sim" : ""; });
+  const resumo = falhas.length === 1 ? "1 empresa falhou na última coleta" : `${falhas.length} empresas falharam na última coleta`;
+  bloco.append(elemento("summary", resumo), lista);
+  $("falhas").prepend(bloco);
 }
 
 function exportar() {
@@ -504,9 +525,9 @@ function exportar() {
     return `"${seguro.replaceAll('"', '""')}"`;
   };
   const linhas = [
-    ["Empresa", "Cargo", "Área", "Local", "Status", "Vista pela 1ª vez", "Publicada em", "Fechada em", "Dias aberta", "Tipo de cargo", "Carreira", "Motivo da classificação", "Link"],
+    ["Setor", "Empresa", "Cargo", "Área", "Local", "Status", "Vista pela 1ª vez", "Publicada em", "Fechada em", "Dias aberta", "Tipo de cargo", "Carreira", "Motivo da classificação", "Link"],
     ...visiveis.map((v) => [
-      v.empresa, v.titulo, v.area, v.locais.join(" | "), situacao(v), data(v.primeiraVez),
+      setorDe(v.empresa), v.empresa, v.titulo, v.area, v.locais.join(" | "), situacao(v), data(v.primeiraVez),
       v.publicadaEm ? data(v.publicadaEm) : "", v.fechadaEm ? data(v.fechadaEm) : "",
       String(v.diasAberta ?? ""), v.analise?.cargo ?? "",
       v.analise ? CARREIRAS[v.analise.carreira.tipo][0] : "", v.analise?.carreira.motivo ?? "", v.url,
@@ -523,14 +544,24 @@ function exportar() {
 
 const aguardando = () => painel.empresas.some((e) => !e.analisada && !e.falha);
 
+/** Só as empresas do setor escolhido. */
+function preencherEmpresas() {
+  const setor = filtros.elements.setor.value;
+  preencher(filtros.elements.empresa, painel.empresas.filter((e) => !setor || e.setor === setor).map((e) => e.nome));
+}
+
 function mostrarPainel() {
-  preencher(filtros.elements.empresa, painel.empresas.map((e) => e.nome));
+  preencher(filtros.elements.setor, painel.empresas.map((e) => e.setor));
+  preencherEmpresas();
   preencher(filtros.elements.local, painel.vagas.flatMap((v) => v.locais));
   mostrarColeta();
   mostrar();
 }
 
-filtros.addEventListener("input", mostrar);
+filtros.addEventListener("input", (e) => {
+  if (e.target === filtros.elements.setor) preencherEmpresas();
+  mostrar();
+});
 filtros.addEventListener("submit", (e) => e.preventDefault());
 $("csv").addEventListener("click", exportar);
 

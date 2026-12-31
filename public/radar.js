@@ -307,7 +307,7 @@ function analiseDeNovaCarreira(c) {
   if (c.referencia && mais.length + skillsMais.length < 2) contra.push(`O conteúdo é muito próximo do grupo comparado, em que o cargo mais comum é ${c.referencia.nome}: pode ser um cargo conhecido com nome novo.`);
   if (c.parecidos.length) contra.push(`O perfil é muito parecido com ${juntar(c.parecidos)}: podem ser nomes diferentes para o mesmo trabalho.`);
   const setores = new Set(c.vagas.map((v) => dados.empresas.find((e) => e.nome === v.empresa)?.setor));
-  if (setores.size === 1 && setores.has("Laboratório de IA")) contra.push("Neste painel, só laboratórios de IA contratam com este nome.");
+  if (setores.size === 1 && setores.has("Big techs e IA")) contra.push("Neste painel, só laboratórios de IA contratam com este nome.");
   if (!contra.length) contra.push("O painel acompanha poucas empresas; falta ver o mercado em geral.");
   const ul = (itens) => {
     const u = el("ul");

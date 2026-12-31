@@ -10,7 +10,7 @@ const GENERICO =
 /** "Cyber", "Cyber Security" e "Cyber-security" são sempre "Cybersecurity". */
 export const unificarCyber = (texto: string): string =>
   texto
-    .replace(/\((?:a|o|as|os|a\/o|o\/a)\)/gi, "")
+    .replace(/\((?:a|o|as|os|a\/o|o\/a)\)|[\s(-]*\b(?:h\/f|f\/h|m\/[wf]\/[dx]|f\/m\/[dx])\b\)?/gi, "")
     .replace(/\bcyber(?:[\s-]*security)?\b(?![\s-]*physical)/gi, "Cybersecurity");
 
 function semNivel(texto: string): string {

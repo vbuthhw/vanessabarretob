@@ -50,7 +50,8 @@ before(async () => {
       await coletar(new Request(destino, opcoes), { params: { empresa } } as unknown as Context);
       return new Response(null, { status: 202 });
     }
-    throw new Error(`Acesso inesperado: ${destino}`);
+    if (destino.hostname === "nubank.invalid") throw new Error(`Acesso inesperado: ${destino}`);
+    return new Response("", { status: 404 });
   };
 });
 
@@ -91,7 +92,9 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   const doNubank = p.vagas.find((v) => v.empresa === "Nubank");
   assert.equal(doNubank?.url, "https://job-boards.greenhouse.io/nubank/jobs/77");
   assert.equal(doNubank?.cargo, "Analista de Segurança da Informação");
-  assert.ok(p.empresas.every((e) => e.falha === null));
+  assert.ok(p.empresas.slice(0, 3).every((e) => e.falha === null));
+  assert.equal(p.empresas.length, 17);
+  assert.match(p.empresas.find((e) => e.nome === "Barclays")?.falha ?? "", /HTTP 404/);
   assert.ok(p.vagas.every((v) => !v.nova));
   assert.deepEqual(p.vagas.find((v) => v.empresa === "OpenAI")?.locais, ["Cidade C", "Cidade D"]);
   assert.deepEqual(p.vagas.find((v) => v.empresa === "Anthropic")?.locais, ["Cidade A", "Cidade B"]);

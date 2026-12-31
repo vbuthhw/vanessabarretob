@@ -1,29 +1,79 @@
+import { exigirPermissao } from "./robos.ts";
+
+/** Identificação do robô, a mesma em todos os acessos. */
+export const AGENTE = "radar-vagas-cyber/1.0";
 const TENTATIVAS = 3;
 const TEMPO_LIMITE_MS = 60_000;
 
-class ErroDefinitivo extends Error {}
+/** O site respondeu com um erro que não adianta repetir agora. */
+export class ErroHttp extends Error {
+  constructor(mensagem: string, readonly status: number) {
+    super(mensagem);
+  }
+}
 
-/** Busca JSON com novas tentativas em falhas temporárias (rede, 429 e 5xx). */
-export async function buscarJson(url: string, esperaMs = 2_000): Promise<unknown> {
+export const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+const explicar = (status: number) =>
+  status === 429 ? "O site limitou os acessos do robô (HTTP 429)"
+    : status === 401 || status === 403 ? `O site bloqueou o robô (HTTP ${status})`
+    : `O site respondeu HTTP ${status}`;
+
+/** Novas tentativas só em falhas temporárias (rede, 429 e 5xx). */
+async function abrir<T>(url: string, ler: (r: Response) => Promise<T>, opcoes: RequestInit = {}, esperaMs = 2_000): Promise<T> {
   let ultimoErro: unknown;
   for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+    let pausa = esperaMs * tentativa;
     try {
       const resposta = await fetch(url, {
-        headers: { accept: "application/json", "user-agent": "radar-vagas-cyber/1.0" },
+        ...opcoes,
+        headers: { accept: "application/json", "user-agent": AGENTE, ...opcoes.headers },
         signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
       });
-      if (resposta.ok) return await resposta.json();
-      const mensagem = `O site respondeu HTTP ${resposta.status}`;
-      if (resposta.status !== 429 && resposta.status < 500) throw new ErroDefinitivo(mensagem);
-      throw new Error(mensagem);
+      if (resposta.ok) return await ler(resposta);
+      await resposta.body?.cancel();
+      const { status } = resposta;
+      ultimoErro = new ErroHttp(explicar(status), status);
+      if (status !== 429 && status < 500) throw ultimoErro;
+      pausa = Math.max(pausa, Math.min(30, Number(resposta.headers.get("retry-after")) || 0) * 1000);
     } catch (erro) {
-      if (erro instanceof ErroDefinitivo) throw erro;
+      if (erro instanceof ErroHttp && erro !== ultimoErro) throw erro;
+      if (erro instanceof ErroHttp && erro.status !== 429 && erro.status < 500) throw erro;
       ultimoErro = erro;
-      if (tentativa < TENTATIVAS) await new Promise((r) => setTimeout(r, esperaMs * tentativa));
     }
+    if (tentativa < TENTATIVAS) await esperar(pausa);
   }
   throw ultimoErro;
 }
+
+/** Para os canais públicos do Greenhouse e do Ashby, feitos para outros sistemas. */
+export const buscarJson = (url: string, esperaMs?: number): Promise<unknown> =>
+  abrir(url, (r) => r.json() as Promise<unknown>, {}, esperaMs);
+
+/** Para os demais sites: antes confere o robots.txt. Com "corpo", envia um POST. */
+export async function lerJson(url: string, corpo?: unknown): Promise<unknown> {
+  await exigirPermissao(url);
+  return abrir(url, (r) => r.json() as Promise<unknown>, corpo === undefined ? {} : {
+    method: "POST", body: JSON.stringify(corpo), headers: { "content-type": "application/json" },
+  });
+}
+
+export async function lerTexto(url: string): Promise<string> {
+  await exigirPermissao(url);
+  return abrir(url, (r) => r.text(), { headers: { accept: "text/html,application/xml" } });
+}
+
+/** null quando a página não existe mais (404 ou 410). */
+const ouNulo = async <T>(leitura: Promise<T>): Promise<T | null> => {
+  try {
+    return await leitura;
+  } catch (erro) {
+    if (erro instanceof ErroHttp && (erro.status === 404 || erro.status === 410)) return null;
+    throw erro;
+  }
+};
+export const lerJsonOuNulo = (url: string) => ouNulo(lerJson(url));
+export const lerTextoOuNulo = (url: string) => ouNulo(lerTexto(url));
 
 export function comoObjeto(valor: unknown): Record<string, unknown> {
   return valor !== null && typeof valor === "object" ? (valor as Record<string, unknown>) : {};
