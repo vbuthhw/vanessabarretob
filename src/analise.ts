@@ -3,7 +3,7 @@ import { normalizar } from "./filtro.ts";
 import { secoesProprias } from "./secoes.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 8;
+export const VERSAO_ANALISE = 9;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.

@@ -32,7 +32,9 @@ function filtrar({ comStatus = true } = {}) {
   const status = comStatus ? campos.status : "";
   const palavras = simples(busca).split(/\s+/).filter(Boolean);
   return painel.vagas.filter((v) => {
-    const texto = simples([v.empresa, v.titulo, v.area, ...v.locais].join(" "));
+    let texto = simples([v.empresa, v.titulo, v.area, ...v.locais].join(" "));
+    // Buscar "cyber" ou "cybersecurity" precisa trazer as mesmas vagas.
+    if (/\bcyber/.test(texto)) texto += " cybersecurity";
     return (
       (!empresa || v.empresa === empresa) &&
       (!carreira || v.analise?.carreira.tipo === carreira) &&

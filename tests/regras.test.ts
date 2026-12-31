@@ -1,7 +1,7 @@
 // Todos os dados destes testes são fictícios; nada daqui vai para o site.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tituloSemNivel } from "../src/cargos.ts";
+import { nomeDoCargo, tituloSemNivel } from "../src/cargos.ts";
 import { analisar, cargoDe, carreiraDe, FORA_DE_CYBER, semTextoInstitucional, textoDoHtml } from "../src/analise.ts";
 import { ehVagaDeCyber } from "../src/filtro.ts";
 import { aplicarColeta, estadoVazio, registrarFalha } from "../src/historico.ts";
@@ -177,9 +177,16 @@ test("o foco do trabalho pesa mais que o título, e o motivo diz qual regra deci
 });
 
 test("lista o cargo como no título, sem nível nem local", () => {
-  assert.equal(tituloSemNivel("Senior Applied AI Architect, Cyber"), "Applied AI Architect, Cyber");
-  assert.equal(tituloSemNivel("Applied AI Architect, Cyber (London)", ["London, UK"]), "Applied AI Architect, Cyber");
+  assert.equal(tituloSemNivel("Senior Applied AI Architect, Cyber"), "Applied AI Architect, Cybersecurity");
+  assert.equal(tituloSemNivel("Applied AI Architect, Cyber (London)", ["London, UK"]), "Applied AI Architect, Cybersecurity");
   assert.equal(tituloSemNivel("Staff / Senior Security Engineer - Remote", ["Remote"]), "Security Engineer");
   assert.equal(tituloSemNivel("Security Engineer (Red Team)"), "Security Engineer, Red Team");
   assert.equal(tituloSemNivel("Manager, Threat Intelligence"), "Manager, Threat Intelligence");
+});
+
+test("cyber, cyber security e cybersecurity são o mesmo cargo", () => {
+  const nomes = ["Applied AI Architect, Cyber", "Senior Applied AI Architect, Cybersecurity", "Applied AI Architect (Cyber Security)", "Applied AI Architect - Cyber-Security"];
+  assert.deepEqual([...new Set(nomes.map((n) => tituloSemNivel(n)))], ["Applied AI Architect, Cybersecurity"]);
+  assert.equal(nomeDoCargo("Cyber Analyst"), nomeDoCargo("Senior Cybersecurity Analyst"));
+  assert.equal(tituloSemNivel("Cyber-Physical Systems Engineer"), "Cyber-Physical Systems Engineer");
 });

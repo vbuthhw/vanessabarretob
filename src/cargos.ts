@@ -7,6 +7,10 @@ const NIVEL_NO_FIM =
 const GENERICO =
   /^(?:manager|director|lead|head|vp|engineer|analyst|specialist|associate|coordinator|partner|consultant|architect|researcher)$/i;
 
+/** "Cyber", "Cyber Security" e "Cyber-security" são sempre "Cybersecurity". */
+export const unificarCyber = (texto: string): string =>
+  texto.replace(/\bcyber(?:[\s-]*security)?\b(?![\s-]*physical)/gi, "Cybersecurity");
+
 function semNivel(texto: string): string {
   let t = texto.trim();
   for (;;) {
@@ -17,7 +21,7 @@ function semNivel(texto: string): string {
 }
 
 export function nomeDoCargo(titulo: string): string {
-  const partes = titulo
+  const partes = unificarCyber(titulo)
     .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
     .split(/\s*[,|:;–—]\s*|\s+-\s+|\s+\/\s+/)
     .map(semNivel)
@@ -34,10 +38,10 @@ export function nomeDoCargo(titulo: string): string {
     .replace(/\s+/g, " ");
 }
 
-/** Título como na vaga, só sem nível e sem local: "Applied AI Architect, Cyber". */
+/** Título como na vaga, só sem nível e sem local: "Applied AI Architect, Cybersecurity". */
 export function tituloSemNivel(titulo: string, locais: string[] = []): string {
   const lugares = new Set(locais.flatMap((l) => [l, ...l.split(/[,(|]/)]).map((l) => l.trim().toLowerCase()));
-  const partes = titulo
+  const partes = unificarCyber(titulo)
     .replace(/\[[^\]]*\]/g, " ")
     .split(/\s*[,|:;–—()]\s*|\s+-\s+|\s+\/\s+/)
     .map(semNivel)
