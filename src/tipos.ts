@@ -58,6 +58,7 @@ export interface EstadoEmpresa {
 export interface Empresa {
   id: string;
   nome: string;
+  setor: "Laboratório de IA" | "Banco/Fintech";
   /** Devolve TODAS as vagas publicadas; lança erro se a resposta for incompleta. */
   coletar: () => Promise<VagaColetada[]>;
 }

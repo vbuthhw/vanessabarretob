@@ -11,13 +11,14 @@ const SEMANAS_NO_PAINEL = 13;
 
 export default async () => {
   const lidas = await Promise.all(
-    EMPRESAS.map(async ({ id, nome }) => ({ nome, radar: await lerRadar(id) })),
+    EMPRESAS.map(async ({ id, nome, setor }) => ({ nome, setor, radar: await lerRadar(id) })),
   );
-  const empresas = lidas.flatMap(({ nome, radar }) =>
+  const empresas = lidas.flatMap(({ nome, setor, radar }) =>
     // Lido com regras antigas: espera a releitura, que começa sozinha.
     radar?.versao === VERSAO_ANALISE
       ? [{
           nome,
+          setor,
           coletadoEm: radar.coletadoEm,
           avisoLinks: radar.avisoLinks,
           desde: radar.semanas[0]?.inicio ?? null,

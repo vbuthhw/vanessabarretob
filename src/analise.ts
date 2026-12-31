@@ -1,13 +1,14 @@
 import type { Analise } from "./tipos.ts";
-import { normalizar } from "./filtro.ts";
+import { tituloEmIngles } from "./filtro.ts";
+import { ATIVIDADES_PT, comPortugues, SEGURANCA_PT, SKILLS_PT, TEMA_NOVO_PT } from "./portugues.ts";
 import { secoesProprias } from "./secoes.ts";
 
 /** Aumente ao mudar as regras: as vagas abertas são analisadas de novo. */
-export const VERSAO_ANALISE = 9;
+export const VERSAO_ANALISE = 10;
 
 // Nome mostrado -> como a skill aparece nos textos (em inglês). A sigla entre
 // parênteses faz parte do mesmo trecho, para não contar a mesma menção duas vezes.
-export const SKILLS: [string, RegExp][] = [
+const SKILLS_EM_INGLES: [string, RegExp][] = [
   ["Python", /\bpython\b/gi],
   ["Go", /\bgolang\b|(?<=[,/(]\s?|\b(?:or|and|in)\s)Go(?=\s*[,/).;]|\s+(?:or|and)\b)/g],
   ["Rust", /\bRust\b/g],
@@ -64,6 +65,7 @@ export const SKILLS: [string, RegExp][] = [
   ["FedRAMP", /\bfedramp\b/gi],
   ["PCI DSS", /\bPCI\b/g],
   ["GDPR", /\bGDPR\b/g],
+  ["LGPD", /\bLGPD\b/g],
   ["HIPAA", /\bHIPAA\b/g],
   ["Gestão de riscos", /\brisk (?:management|assessments?)\b/gi],
   ["Auditoria", /\baudit(?:s|ing)?\b/gi],
@@ -71,7 +73,9 @@ export const SKILLS: [string, RegExp][] = [
   ["Comunicação", /\bcommunication\b/gi],
 ];
 
-const ATIVIDADES: [string, RegExp][] = [
+export const SKILLS = SKILLS_EM_INGLES.map(([nome, regra]): [string, RegExp] => [nome, comPortugues(regra, SKILLS_PT[nome])]);
+
+const ATIVIDADES_EM_INGLES: [string, RegExp][] = [
   ["automatizar tarefas e processos", /\bautomat(?:e|es|ing|ion)\b/i],
   ["investigar e responder a incidentes", /\bincident response\b|\brespond(?:ing)? to (?:security )?incidents?\b|\binvestigat(?:e|ing|ions?)\b/i],
   ["criar detecções e acompanhar alertas", /\bdetections\b|\bdetection (?:rules?|logic|engineering|capabilities)\b|\balerts?\b|\balerting\b/i],
@@ -85,6 +89,8 @@ const ATIVIDADES: [string, RegExp][] = [
   ["orientar colegas", /\bmentor(?:s|ing)?\b/i],
   ["participar de plantão", /\bon[- ]call\b/i],
 ];
+
+const ATIVIDADES = ATIVIDADES_EM_INGLES.map(([nome, regra]): [string, RegExp] => [nome, comPortugues(regra, ATIVIDADES_PT[nome])]);
 
 interface Cargo {
   nome: string;
@@ -135,6 +141,11 @@ const CARGOS: Cargo[] = [
     titulo: /\b(engineer\w*|architect|developer)\b/,
     tradicao: "projetar e manter sistemas de segurança é uma função consolidada em cyber",
   },
+  {
+    nome: "Information Security",
+    titulo: /\b(information security|infosec|analyst)\b/,
+    tradicao: "proteger as informações da empresa é a base clássica da área de cyber",
+  },
 ];
 const OUTROS = "Other";
 
@@ -146,13 +157,16 @@ const GRUPOS_GENERICOS = new Set([
   "Cloud, Infrastructure & Network Security",
   "Security Management & Programs",
   "Security Engineering",
+  "Information Security",
 ]);
 const SEGURANCA_NO_TITULO =
   /\b(security|cyber\w*|appsec|infosec|soc|iam|grc|red team\w*|threats?|vulnerabilit(y|ies)|incident|detections?|offensive|penetration|safeguards?|misuse|abuse|fraud|cryptograph\w*|encryption)\b/;
 const TI_NO_TITULO =
   /\b(it|av|audio ?visual|help ?desk|business (technology|systems|applications)|enterprise applications)\b/;
-const SEGURANCA_NO_TEXTO =
-  /\b(?:security|secure|threats?|vulnerabilit(?:y|ies)|attack(?:s|ers?)?|adversar(?:y|ies|ial)|malware|exploits?|incident response|encryption)\b/gi;
+const SEGURANCA_NO_TEXTO = comPortugues(
+  /\b(?:security|secure|threats?|vulnerabilit(?:y|ies)|attack(?:s|ers?)?|adversar(?:y|ies|ial)|malware|exploits?|incident response|encryption)\b/gi,
+  SEGURANCA_PT,
+);
 const MENCOES_NAS_RESPONSABILIDADES = 2;
 const MENCOES_NO_ANUNCIO = 4;
 
@@ -169,14 +183,14 @@ function escopoDeSeguranca(titulo: string, texto: string, faz: string[]): boolea
 }
 
 const grupoDe = (titulo: string) => {
-  const texto = normalizar(titulo);
+  const texto = tituloEmIngles(titulo);
   return CARGOS.find((c) => c.titulo.test(texto));
 };
 
 export function cargoDe(titulo: string, texto = "", faz: string[] = []): string {
   const grupo = grupoDe(titulo);
   if (grupo && !GRUPOS_GENERICOS.has(grupo.nome)) return grupo.nome;
-  if (!escopoDeSeguranca(normalizar(titulo), texto, faz)) return FORA_DE_CYBER;
+  if (!escopoDeSeguranca(tituloEmIngles(titulo), texto, faz)) return FORA_DE_CYBER;
   return grupo?.nome ?? OUTROS;
 }
 
@@ -186,10 +200,12 @@ const TEMA_NOVO_NO_TITULO: [RegExp, string][] = [
   [/\b(?:agentic|agents?)\b/gi, "é preciso proteger agentes de IA, que agem sozinhos e têm acesso a sistemas"],
   [/\bprompts?\b/gi, "o ataque chega pelo texto enviado ao modelo, e não por uma falha comum de software"],
   [/\b(?:models?|frontier|llms?)\b/gi, "o que se protege ou testa é o modelo de IA, e não só a rede e os sistemas"],
-  [/\b(?:ai|artificial intelligence|genai|ml|machine learning)\b/gi, "combina conhecimento de IA com segurança, uma mistura que só recentemente virou função própria"],
+  [/\b(?:ai|ia|artificial intelligence|inteligência artificial|genai|ml|machine learning)\b/gi, "combina conhecimento de IA com segurança, uma mistura que só recentemente virou função própria"],
 ];
-const TEMA_NOVO_NO_TEXTO =
-  /\b(?:AI|LLM|ML|model|agent)[- ](?:security|safety|red[- ]team(?:ing)?)\b|\bprompt injections?\b|\bjailbreak(?:s|ing)?\b|\bmodel weights?\b|\badversarial (?:ML|machine learning)\b/gi;
+const TEMA_NOVO_NO_TEXTO = comPortugues(
+  /\b(?:AI|LLM|ML|model|agent)[- ](?:security|safety|red[- ]team(?:ing)?)\b|\bprompt injections?\b|\bjailbreak(?:s|ing)?\b|\bmodel weights?\b|\badversarial (?:ML|machine learning)\b/gi,
+  TEMA_NOVO_PT,
+);
 // Menos que isso é contexto: o tema precisa ser foco do trabalho.
 const FOCO_NAS_RESPONSABILIDADES = 2;
 const FOCO_NO_ANUNCIO = 3;
@@ -265,7 +281,10 @@ export function anosDeExperiencia(texto: string): number | null {
   const citacoes = texto.matchAll(
     /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b(?=[^.\n]{0,120}\bexperience\b)/gi,
   );
-  const anos = [...citacoes].map((c) => Number(c[1])).filter((n) => n >= 1 && n <= 20);
+  const emPortugues = texto.matchAll(
+    /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|a)\s*\d{1,2}\s*)?anos\b(?=[^.\n]{0,120}\bexperiência\b)|\bexperiência\b[^.\n\d]{0,60}(\d{1,2})\s*\+?\s*anos\b/gi,
+  );
+  const anos = [...citacoes, ...emPortugues].map((c) => Number(c[1] ?? c[2])).filter((n) => n >= 1 && n <= 20);
   return anos.length ? Math.max(...anos) : null;
 }
 

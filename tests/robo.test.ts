@@ -18,6 +18,11 @@ let servidor: BlobsServer;
 let pasta: string;
 let greenhouse: () => Response;
 let ashby: () => Response;
+// O endereço próprio do Nubank nunca é aberto: o acesso a ele faria o teste falhar.
+const nubank = () => Response.json({ meta: { total: 1 }, jobs: [{
+  id: 77, title: "Analista de Segurança da Informação Pleno", absolute_url: "https://nubank.invalid/vaga?gh_jid=77",
+  location: { name: "São Paulo" }, departments: [{ name: "InfoSec" }], content: "&lt;p&gt;Resposta a incidentes&lt;/p&gt;",
+}] });
 let bloquearInicio = false;
 let paginaDaVaga = (_url: URL) => new Response("ok");
 
@@ -33,7 +38,10 @@ before(async () => {
   globalThis.fetch = async (entrada, opcoes) => {
     const destino = new URL(entrada instanceof Request ? entrada.url : String(entrada));
     if (destino.hostname === "localhost") return fetchReal(entrada, opcoes);
-    if (destino.hostname === "boards-api.greenhouse.io") return greenhouse();
+    if (destino.hostname === "boards-api.greenhouse.io") {
+      return destino.pathname.includes("/nubank/") ? nubank() : greenhouse();
+    }
+    if (destino.hostname === "job-boards.greenhouse.io") return new Response("ok");
     if (destino.hostname === "api.ashbyhq.com") return ashby();
     if (destino.hostname === "exemplo.invalid") return paginaDaVaga(destino);
     if (destino.origin === site) {
@@ -79,7 +87,10 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   // A primeira visita, com o histórico vazio, inicia a primeira coleta sozinha.
   assert.equal((await painel()).ultimaColeta, null);
   let p = await painel();
-  assert.equal(p.vagas.length, 3);
+  assert.equal(p.vagas.length, 4);
+  const doNubank = p.vagas.find((v) => v.empresa === "Nubank");
+  assert.equal(doNubank?.url, "https://job-boards.greenhouse.io/nubank/jobs/77");
+  assert.equal(doNubank?.cargo, "Analista de Segurança da Informação");
   assert.ok(p.empresas.every((e) => e.falha === null));
   assert.ok(p.vagas.every((v) => !v.nova));
   assert.deepEqual(p.vagas.find((v) => v.empresa === "OpenAI")?.locais, ["Cidade C", "Cidade D"]);
@@ -92,7 +103,7 @@ test("coleta, histórico, falhas e painel funcionam juntos", async () => {
   // A mesma coleta alimenta o radar, com todas as áreas.
   const r = (await (await radar()).json()) as { completo: boolean; empresas: { nome: string; vagas: unknown[] }[] };
   assert.equal(r.completo, true);
-  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2]]);
+  assert.deepEqual(r.empresas.map((e) => [e.nome, e.vagas.length]), [["Anthropic", 2], ["OpenAI", 2], ["Nubank", 1]]);
 
   // Uma empresa muda; a outra falha e mantém as vagas abertas.
   greenhouse = respostaG([vagaG(2, "Engineer 2"), vagaG(3, "Engineer 3")]);

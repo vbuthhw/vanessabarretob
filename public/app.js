@@ -306,6 +306,9 @@ function agruparCargos(vagas) {
   }).sort((x, y) => x.fora - y.fora || y.lista.length - x.lista.length || x.nome.localeCompare(y.nome));
 }
 
+/** Idioma do trecho, para o leitor de tela pronunciar certo. */
+const idiomaDo = (texto) => (/[ãõç]|\b(?:para|com|uma)\b/i.test(texto) ? "pt-BR" : "en");
+
 function porQueDoCargo({ tipo, lista }) {
   const doTipo = lista.filter((v) => v.analise.carreira.tipo === tipo);
   const motivos = [...new Set(doTipo.map((v) => v.analise.carreira.motivo))];
@@ -321,7 +324,7 @@ function porQueDoCargo({ tipo, lista }) {
   const prova = doTipo.find((v) => v.analise.trecho);
   if (prova) {
     const citacao = elemento("blockquote", `“${prova.analise.trecho}”`);
-    citacao.lang = "en";
+    citacao.lang = idiomaDo(prova.analise.trecho);
     blocos.push(citacao);
   }
   return blocos;

@@ -227,12 +227,15 @@ function marcarParecidos(cargos) {
   });
 }
 
+/** Idioma do trecho, para o leitor de tela pronunciar certo. */
+const idiomaDoTrecho = (t) => (/[ãõç]|\b(?:para|com|uma)\b/i.test(t) ? "pt-BR" : "en");
+
 function blocoDeTrechos(titulo, itens) {
   if (!itens.length) return [];
   const ul = el("ul", "", "trechos");
-  ul.lang = "en";
   ul.append(...itens.map(({ texto, vaga }) => {
     const li = el("li", `“${texto}” `);
+    li.lang = idiomaDoTrecho(texto);
     const fonte = link(vaga.empresa, vaga.url);
     fonte.title = vaga.titulo;
     li.append(fonte);
@@ -303,7 +306,9 @@ function analiseDeNovaCarreira(c) {
   if (c.empresas < 2) contra.push(`Só ${c.vagas[0].empresa} usa este nome; pode ser nomenclatura interna.`);
   if (c.referencia && mais.length + skillsMais.length < 2) contra.push(`O conteúdo é muito próximo do grupo comparado, em que o cargo mais comum é ${c.referencia.nome}: pode ser um cargo conhecido com nome novo.`);
   if (c.parecidos.length) contra.push(`O perfil é muito parecido com ${juntar(c.parecidos)}: podem ser nomes diferentes para o mesmo trabalho.`);
-  if (!contra.length) contra.push("As empresas monitoradas são de IA; falta ver se outros setores também contratam.");
+  const setores = new Set(c.vagas.map((v) => dados.empresas.find((e) => e.nome === v.empresa)?.setor));
+  if (setores.size === 1 && setores.has("Laboratório de IA")) contra.push("Neste painel, só laboratórios de IA contratam com este nome.");
+  if (!contra.length) contra.push("O painel acompanha poucas empresas; falta ver o mercado em geral.");
   const ul = (itens) => {
     const u = el("ul");
     u.append(...itens.map((t) => el("li", t)));
@@ -553,7 +558,7 @@ function cartaoDeAlerta(a, decisao) {
   const exemplo = a.lista[0];
   if (a.tipo === "New Demand" && exemplo.evidencia && exemplo.temas[0] === a.tema) {
     const citacao = el("blockquote", `“${exemplo.evidencia}”`);
-    citacao.lang = "en";
+    citacao.lang = idiomaDoTrecho(exemplo.evidencia);
     cartao.append(citacao);
   }
   const fonte = el("p", "", "nota");

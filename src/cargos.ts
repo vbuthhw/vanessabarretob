@@ -1,15 +1,17 @@
 // Junta as vagas pelo nome do cargo, sem nível, especialidade, produto ou local.
 const NIVEL =
-  /^(?:senior|sr\.?|staff\+?|principal|distinguished|junior|jr\.?|lead|mid[- ]?level|entry[- ]level|early[- ]career|new grad(?:uate)?|intern)(?=[\s/+&,-]|$)[\s/+&-]*(?:or\s+)?/i;
+  /^(?:s[eê]nior|sr\.?|staff\+?|principal|distinguished|j[uú]nior|pleno|jr\.?|lead|mid[- ]?level|entry[- ]level|early[- ]career|new grad(?:uate)?|intern)(?=[\s/+&,-]|$)[\s/+&-]*(?:or\s+)?/i;
 const NIVEL_NO_FIM =
-  /\s+(?:I{1,3}|IV|V|[1-6]|L\d|[Ll]evel \d|[Ii]ntern(?:ship)?|[Nn]ew [Gg]rad(?:uate)?)$/;
+  /\s+(?:I{1,3}|IV|V|[1-6]|L\d|[Ll]evel \d|[Ii]ntern(?:ship)?|[Nn]ew [Gg]rad(?:uate)?|[Ss][eê]nior|[Pp]leno|[Jj][uú]nior|[Ss]r\.?|[Jj]r\.?)$/;
 // "Manager, Sales Development": sozinha, a primeira parte não diz qual é o cargo.
 const GENERICO =
   /^(?:manager|director|lead|head|vp|engineer|analyst|specialist|associate|coordinator|partner|consultant|architect|researcher)$/i;
 
 /** "Cyber", "Cyber Security" e "Cyber-security" são sempre "Cybersecurity". */
 export const unificarCyber = (texto: string): string =>
-  texto.replace(/\bcyber(?:[\s-]*security)?\b(?![\s-]*physical)/gi, "Cybersecurity");
+  texto
+    .replace(/\((?:a|o|as|os|a\/o|o\/a)\)/gi, "")
+    .replace(/\bcyber(?:[\s-]*security)?\b(?![\s-]*physical)/gi, "Cybersecurity");
 
 function semNivel(texto: string): string {
   let t = texto.trim();

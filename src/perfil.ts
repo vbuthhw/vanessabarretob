@@ -1,10 +1,11 @@
 // Lê, no próprio anúncio, o que a pessoa faz e o que a vaga exige.
 import { anosDeExperiencia } from "./analise.ts";
+import { ATIVIDADES_PT, COMUNS_PT, comPortugues } from "./portugues.ts";
 import { secoesProprias } from "./secoes.ts";
 import type { VagaClassificada, VagaRadar } from "./radar.ts";
 
 /** Atividade em português, campo de trabalho e como ela aparece nos anúncios. */
-export const ATIVIDADES_DO_RADAR: [string, string, RegExp][] = [
+const EM_INGLES: [string, string, RegExp][] = [
   ["programar e colocar sistemas em produção", "engenharia", /\b(?:writ(?:e|ing)|ship(?:ping)?|build(?:ing)?|develop(?:ing)?|deploy(?:ing)?|implement(?:ing)?)\b[^.\n]{0,70}\b(?:code|software|production|applications?|services|systems|tooling|integrations?|features|pipelines?|apis?)\b/i],
   ["desenhar a arquitetura das soluções", "engenharia", /\b(?:design(?:ing)?|architect(?:ing)?|define)\b[^.\n]{0,60}\b(?:architectures?|systems|solutions?|platforms?|infrastructure)\b/i],
   ["manter sistemas rápidos e no ar", "engenharia", /\breliability\b|\blatency\b|\bon[- ]call\b|\bscal(?:e|ing|able|ability)\b[^.\n]{0,40}\b(?:systems?|infrastructure|clusters?|services)\b|\bobservability\b/i],
@@ -31,11 +32,15 @@ export const ATIVIDADES_DO_RADAR: [string, string, RegExp][] = [
   ["criar conteúdo e campanhas", "comunicação", /\bcampaigns?\b|\bstorytelling\b|\bcontent (?:strategy|creation)\b|\bbrand\b|\bpress\b/i],
 ];
 
-const COMUNS = new Set(
-  "about above across also and any are being both build building can could each ensure from have help into including like more most must need other our over role should some strong such team teams than that the their them these they this through using very well what when where which while will with within without work working would your experience ability years".split(" "),
-);
+export const ATIVIDADES_DO_RADAR = EM_INGLES.map(([nome, campo, regra]): [string, string, RegExp] => [
+  nome, campo, comPortugues(regra, ATIVIDADES_PT[nome]),
+]);
+
+const COMUNS = new Set([
+  ...COMUNS_PT, ..."about above across also and any are being both build building can could each ensure from have help into including like more most must need other our over role should some strong such team teams than that the their them these they this through using very well what when where which while will with within without work working would your experience ability years".split(" "),
+]);
 const palavras = (texto: string) =>
-  new Set((texto.toLowerCase().match(/[a-z][a-z+#-]{2,}/g) ?? []).filter((p) => !COMUNS.has(p)));
+  new Set((texto.toLowerCase().match(/\p{L}[\p{L}+#-]{2,}/gu) ?? []).filter((p) => !COMUNS.has(p)));
 
 const TAMANHO = 210;
 const encurtar = (t: string) =>

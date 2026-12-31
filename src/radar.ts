@@ -1,7 +1,8 @@
 import type { VagaColetada } from "./tipos.ts";
 import { carreiraDe, SKILLS, VERSAO_ANALISE } from "./analise.ts";
+import { comPortugues, SKILLS_PT } from "./portugues.ts";
 import { motivoDeNovaCarreira, nomeDoCargo } from "./cargos.ts";
-import { ehVagaDeCyber, normalizar } from "./filtro.ts";
+import { ehVagaDeCyber, tituloEmIngles } from "./filtro.ts";
 
 export type TipoRadar = "Traditional" | "Emerging" | "New Demand" | "Not analyzed";
 
@@ -129,7 +130,7 @@ const FAMILIAS: [string, RegExp, string | null][] = [
 ];
 
 function familiaDe(vaga: { titulo: string; area: string }): [string, string | null] | null {
-  const titulo = normalizar(vaga.titulo);
+  const titulo = tituloEmIngles(vaga.titulo);
   if (ehVagaDeCyber({ titulo: vaga.titulo, area: "" })) {
     if (/\b(penetration|pentest\w*|red team\w*|offensive)\b/.test(titulo)) return [CYBER, "15-1299.04"];
     return [CYBER, /\bengineer\w*\b/.test(titulo) ? "15-1299.05" : "15-1212.00"];
@@ -138,8 +139,11 @@ function familiaDe(vaga: { titulo: string; area: string }): [string, string | nu
   return achada ? [achada[0], achada[2]] : null;
 }
 
+const comRegrasEmPortugues = (lista: [string, RegExp][]) =>
+  lista.map(([nome, regra]): [string, RegExp] => [nome, comPortugues(regra, SKILLS_PT[nome])]);
+
 /** Temas novos que um cargo conhecido pode passar a pedir. */
-const TEMAS: [string, RegExp][] = [
+const TEMAS = comRegrasEmPortugues([
   ["AI agents", /\bagentic\b|\b(?:AI|LLM|autonomous) agents?\b/gi],
   ["Large language models (LLMs)", /\bLLMs?\b|\blarge language models?\b/gi],
   ["Prompt engineering", /\bprompt(?:ing| engineering| design)\b/gi],
@@ -150,9 +154,9 @@ const TEMAS: [string, RegExp][] = [
   ["Fine-tuning & RLHF", /\bfine[- ]?tun(?:e|ed|ing)\b|\bRLHF\b/gi],
   ["AI governance & safety", /\bAI (?:governance|safety|policy|ethics|regulations?)\b|\bresponsible AI\b|\bEU AI Act\b/gi],
   ["AI security", /\b(?:AI|LLM|ML|model|agent) security\b|\bprompt injections?\b|\bjailbreak(?:s|ing)?\b/gi],
-];
+]);
 
-const OUTRAS_SKILLS: [string, RegExp][] = [
+const OUTRAS_SKILLS = comRegrasEmPortugues([
   ["Machine learning", /\bmachine learning\b/gi],
   ["PyTorch", /\bpytorch\b/gi],
   ["JAX", /\bJAX\b/g],
@@ -174,7 +178,7 @@ const OUTRAS_SKILLS: [string, RegExp][] = [
   ["Gestão de stakeholders", /\bstakeholder(?:s| management)?\b/gi],
   ["GAAP", /\bGAAP\b/g],
   ["Datacenters", /\bdata ?cent(?:er|re)s?\b/gi],
-];
+]);
 const TODAS_AS_SKILLS = [...SKILLS, ...OUTRAS_SKILLS, ...TEMAS];
 
 const TAMANHO_DO_TRECHO = 170;

@@ -3,7 +3,7 @@ import { textoDoHtml } from "../analise.ts";
 import { buscarJson, comoObjeto, dataOuNula, linkObrigatorio, semRepetir, textoObrigatorio } from "../http.ts";
 
 /** Job Board API: https://developers.greenhouse.io/job-board */
-export async function coletarGreenhouse(quadro: string): Promise<VagaColetada[]> {
+export async function coletarGreenhouse(quadro: string, linkDoGreenhouse = false): Promise<VagaColetada[]> {
   const dados = comoObjeto(
     await buscarJson(`https://boards-api.greenhouse.io/v1/boards/${quadro}/jobs?content=true`),
   );
@@ -18,12 +18,15 @@ export async function coletarGreenhouse(quadro: string): Promise<VagaColetada[]>
     const vaga = comoObjeto(item);
     const areas = Array.isArray(vaga.departments) ? vaga.departments : [];
     const local = comoObjeto(vaga.location).name;
+    const id = textoObrigatorio(vaga.id, "id");
     return {
-      id: textoObrigatorio(vaga.id, "id"),
+      id,
       titulo: textoObrigatorio(vaga.title, "title"),
       area: semRepetir(areas.map((a: unknown) => comoObjeto(a).name)).join(" / "),
       locais: semRepetir(typeof local === "string" ? local.split(/[|;]/) : []),
-      url: linkObrigatorio(vaga.absolute_url, "absolute_url"),
+      url: linkDoGreenhouse
+        ? `https://job-boards.greenhouse.io/${quadro}/jobs/${encodeURIComponent(id)}`
+        : linkObrigatorio(vaga.absolute_url, "absolute_url"),
       publicadaEm: dataOuNula(vaga.first_published),
       descricao: typeof vaga.content === "string" ? textoDoHtml(vaga.content) : "",
     };
