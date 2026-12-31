@@ -224,3 +224,15 @@ test("respeita o intervalo entre acessos ao mesmo site", async () => {
   await Promise.all([1, 2, 3].map((n) => lerJson(`https://lento.invalid/${n}`)));
   assert.ok(Date.now() - inicio >= 110);
 });
+
+test("Société Générale: vagas com endereço em inglês e em francês, sem repetir a mesma", async () => {
+  const o = "https://careers.societegenerale.com";
+  simular((u) => {
+    if (u.pathname === "/sitemap.xml") return `<urlset>${["/offres-d-emploi/ingenieur-cybersecurite-26000AAA-fr", "/offres-d-emploi/cyber-lead-26000BBB-fr", "/en/job-offers/cyber-lead-26000BBB-en"].map((c) => `<loc>${o}${c}</loc>`).join("")}</urlset>`;
+    if (/26000(AAA|BBB)/.test(u.pathname)) return `<h1>${u.pathname.includes("AAA") ? "Ingénieur cybersécurité" : "Cyber Lead"}</h1><p>texto</p>`;
+    return undefined;
+  });
+  const sg = EMPRESAS.find((e) => e.id === "societegenerale")!;
+  const vagas = await sg.coletar(vazio());
+  assert.deepEqual(vagas.map((v) => v.url).sort(), [`${o}/en/job-offers/cyber-lead-26000BBB-en`, `${o}/offres-d-emploi/ingenieur-cybersecurite-26000AAA-fr`]);
+});

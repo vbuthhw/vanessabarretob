@@ -41,8 +41,8 @@ export const EMPRESAS: Empresa[] = [
   porBusca("wellsfargo", "Wells Fargo", BANCO, "https://www.wellsfargojobs.com/", () =>
     workday("wd1.myworkdaysite.com", "wf", "WellsFargoJobs", "https://wd1.myworkdaysite.com/recruiting/wf/WellsFargoJobs")),
   porBusca("societegenerale", "Société Générale", BANCO, "https://careers.societegenerale.com/en", () => paginas({
-    origem: "https://careers.societegenerale.com", padrao: /\/job-offers\/.*-([0-9A-Z]{8})-[a-z]{2}\/?$/,
-    listas: ["https://careers.societegenerale.com/en/Technical/all-job-offers"],
+    origem: "https://careers.societegenerale.com", padrao: /\/(?:job-offers|offres-d-emploi)\/.*-([0-9A-Z]{8})-[a-z]{2}\/?$/,
+    listas: ["https://careers.societegenerale.com/en/Technical/all-job-offers", "https://careers.societegenerale.com/Technical/toutes-les-offres"],
   })),
   porBusca("capitalone", "Capital One", BANCO, "https://www.capitalonecareers.com/", () => workday("capitalone.wd12.myworkdayjobs.com", "capitalone", "Capital_One")),
 ];
